@@ -1228,7 +1228,7 @@
         "/auth/me": {
             "get": {
                 "operationId": "auth.me",
-                "description": "Retorna os dados do usuário dono do token utilizado na requisição. `pause_reason` traz o motivo da pausa atual (`id` e `name`) e vem `null` fora da pausa e na pausa sem motivo. `auto_activate_at` traz a hora em que a pausa volta sozinha para o Ativo (o início da pausa mais o tempo do motivo) e vem `null` quando a pausa não volta sozinha.",
+                "description": "Retorna os dados do usuário dono do token utilizado na requisição. `pause_reason` traz o motivo da pausa atual (`id`, `name` e `is_system`, que vem `true` no motivo Inatividade, criado pelo sistema) e vem `null` fora da pausa e na pausa sem motivo. Com a pausa manual desligada (`ENABLE_USER_MANUAL_PAUSE`), quem está em pausa volta para o último Ativo ao consultar, menos na pausa por Inatividade com `AUTO_PAUSE_IDLE_USERS` ligada. `auto_activate_at` traz a hora em que a pausa volta sozinha para o Ativo (o início da pausa mais o tempo do motivo) e vem `null` quando a pausa não volta sozinha.",
                 "summary": "Consultar usuário autenticado",
                 "tags": [
                     "Autenticação"
@@ -1748,7 +1748,7 @@
         "/chats/return-to-whatsapp": {
             "patch": {
                 "operationId": "chats.return-to-whatsapp",
-                "description": "Devolve ao número de WhatsApp de origem (Official ou Cloud) a conversa informada em `chat_id` que foi para o chat do site. É a mesma conversa: só o canal muda, e a troca fica no histórico de ações. Dentro da janela de 24 horas do WhatsApp, quando há respostas da empresa que o cliente não viu no site, essas respostas são reenviadas, sem virar mensagem nova, e uma nota do bot registra o reenvio. Fora da janela nada é enviado e a próxima mensagem precisa ser um modelo. Retorna 400 para conversa encerrada e 422 quando a conversa não está no chat do site vinda do WhatsApp Official ou Cloud, quando o número de origem não existe mais ou quando já existe uma conversa aberta com atendente nesse número.",
+                "description": "Devolve ao número de WhatsApp de origem (Official ou Cloud) a conversa informada em `chat_id` que foi para o chat do site ou para o app. É a mesma conversa: só o canal muda, e a troca fica no histórico de ações. Dentro da janela de 24 horas do WhatsApp, quando há respostas da empresa que o cliente não viu no site ou no app, essas respostas são reenviadas, sem virar mensagem nova, e uma nota do bot registra o reenvio. Fora da janela nada é enviado e a próxima mensagem precisa ser um modelo. Retorna 400 para conversa encerrada e 422 quando a conversa não está no chat do site ou no app vinda do WhatsApp Official ou Cloud, quando o número de origem não existe mais ou quando já existe uma conversa aberta com atendente nesse número.",
                 "summary": "Voltar conversa para o WhatsApp",
                 "tags": [
                     "Ações de conversa"
@@ -2242,7 +2242,7 @@
         "/app-channel/history/{identifier}": {
             "get": {
                 "operationId": "appChannelMessage.history",
-                "description": "Endpoint público, sem token: retorna a linha do tempo de mensagens do usuário no canal, da mais recente para a mais antiga, paginada por cursor. Use ao abrir o app, ao reconectar o websocket (o socket não reenvia mensagens perdidas) e ao trocar de aparelho.\n\nA linha do tempo é contínua e cruza todos os atendimentos do cliente — para o app não existe conversa aberta ou encerrada. Cada item tem o mesmo formato do evento de socket: `message_id`, `chat_id`, `external_id`, `type` (`text`, `image`, `audio`, `video` ou `document`), `text`, `media_url` (link temporário válido por 1 hora — se expirar, recarregue o histórico para gerar um novo), `from` (`customer` = usuário do app; `company` = IA ou atendente) e `created_at`.\n\n`external_id` desconhecido retorna a página vazia. Para a próxima página, envie o valor de `next_cursor` no parâmetro `cursor`. Mesmo limite de requisições do endpoint de envio.",
+                "description": "Endpoint público, sem token: retorna a linha do tempo de mensagens do usuário no canal, da mais recente para a mais antiga, paginada por cursor. Use ao abrir o app, ao reconectar o websocket (o socket não reenvia mensagens perdidas) e ao trocar de aparelho.\n\nA linha do tempo é contínua e cruza todos os atendimentos do cliente — para o app não existe conversa aberta ou encerrada. Cada item tem o mesmo formato do evento de socket: `message_id`, `chat_id`, `external_id`, `type` (`text`, `image`, `audio`, `video`, `document`, `interactive` ou `order_details`), `text`, `media_url` (link temporário válido por 1 hora — se expirar, recarregue o histórico para gerar um novo), `from` (`customer` = usuário do app; `company` = IA ou atendente) e `created_at`.\n\nDepois de um convite do WhatsApp (`POST /app-channel/claim/{identifier}`), a linha do tempo inclui essa conversa inteira, também o que veio antes da troca e depois de uma volta ao WhatsApp, só com os tipos acima; o convite não aparece. Por isso uma página pode vir com menos itens que `per_page`: siga `next_cursor` até `null`.\n\n`external_id` desconhecido retorna a página vazia. Para a próxima página, envie o valor de `next_cursor` no parâmetro `cursor`. Mesmo limite de requisições do endpoint de envio.",
                 "summary": "Histórico da conversa (público)",
                 "tags": [
                     "Canal In-App"
@@ -2383,6 +2383,64 @@
                 "security": []
             }
         },
+        "/app-channel/claim/{identifier}": {
+            "post": {
+                "operationId": "appChannelMessage.claim",
+                "description": "Endpoint público, sem token. Leva para o app a conversa do WhatsApp em que a empresa enviou o convite: `app_channel_id` em `POST /chats/message/web-chat-invite` ou a função `invite_to_channel` da IA com `type` `APP`.\n\n**Fluxo:** o convite é o link `https://{identifier}.link.pipeelo.com/?c={código}` (`app_link_domain` do canal). Com o app instalado e o domínio declarado, o link abre o app; sem o app, abre a App Store ou a Play Store (no computador, a Play Store; no Mac e no iPad, a App Store). O app lê o parâmetro `c` e, depois do login, chama este endpoint com o `external_id` do usuário e o `code`, antes de enviar mensagens.\n\n**Efeito:** o login fica ligado ao cliente do WhatsApp e a conversa passa para o canal in-app. É a mesma conversa, com o mesmo histórico e o mesmo atendente. Se a IA atende, `ai_replying` vem `true` e ela continua no app sem cumprimentar de novo; a resposta chega pelo socket e pelo webhook, como nas demais conversas do app. A conversa volta ao WhatsApp quando o atendente pede, quando o cliente escreve no WhatsApp ou, se o tenant ligou a volta automática, quando o cliente fica sem responder no app; se ele escrever no app depois, a conversa volta para o app.\n\n**Respostas:** `200` com o `chat_id` da conversa quando ela veio para o app. `200` com `chat_id` `null` quando ela não veio: código desconhecido, expirado (7 dias) ou já usado (vale uma vez só); conversa encerrada ou que não está mais no WhatsApp; login já ligado a outro cliente (nada muda e o código continua valendo para o login certo); ou um atendente já atende esse cliente no app (o login fica ligado e a conversa continua no WhatsApp). `422` sem `external_id` ou com `code` fora do formato. Identificador inexistente retorna `404`. Mesmo limite de requisições do endpoint de envio.",
+                "summary": "Resgatar convite do WhatsApp (público)",
+                "tags": [
+                    "Canal In-App"
+                ],
+                "parameters": [
+                    {
+                        "name": "identifier",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClaimAppChannelInviteRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "chat_id": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "format": "uuid"
+                                        },
+                                        "ai_replying": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
         "/app-channel": {
             "get": {
                 "operationId": "app-channel.index",
@@ -2412,7 +2470,7 @@
             },
             "post": {
                 "operationId": "app-channel.store",
-                "description": "Registra um app do tenant como canal de atendimento. O `id` retornado é o identificador público do canal: ele vai dentro do aplicativo (não é segredo) e identifica o canal nos endpoints públicos de envio e histórico e no canal de websocket — o token da API, esse sim secreto, nunca deve ir no app.\n\n`category_id` define a fila para onde as conversas vão no atendimento humano e `assistant_id` o agente de IA que atende primeiro; sem eles, vale a distribuição padrão da conta.\n\n`webhook_url` é opcional: quando configurada, o seu servidor recebe um POST com cada mensagem da conversa, dos dois lados, no mesmo formato do evento de socket. Responda 2xx rápido e processe depois — sem resposta em 10 segundos, ou com status de erro, a entrega é retentada até 3 vezes. A entrega é pelo menos uma vez e sem garantia de ordem: deduplique pelo `message_id` e ordene pela `created_at`. Serve para disparar push notification com o app fechado e para espelhar a conversa no seu sistema.",
+                "description": "Registra um app do tenant como canal de atendimento. O `id` retornado é o identificador público do canal: ele vai dentro do aplicativo (não é segredo) e identifica o canal nos endpoints públicos de envio e histórico e no canal de websocket — o token da API, esse sim secreto, nunca deve ir no app.\n\n`category_id` define a fila para onde as conversas vão no atendimento humano e `assistant_id` o agente de IA que atende primeiro; sem eles, vale a distribuição padrão da conta.\n\n`webhook_url` é opcional: quando configurada, o seu servidor recebe um POST com cada mensagem da conversa, dos dois lados, no mesmo formato do evento de socket. Responda 2xx rápido e processe depois — sem resposta em 10 segundos, ou com status de erro, a entrega é retentada até 3 vezes. A entrega é pelo menos uma vez e sem garantia de ordem: deduplique pelo `message_id` e ordene pela `created_at`. Serve para disparar push notification com o app fechado e para espelhar a conversa no seu sistema.\n\n`mobile_app` liga o app ao canal, para o convite do WhatsApp abrir o app instalado (veja `POST /app-channel/claim/{identifier}`). Mesmo formato do canal do site: `ios_team_id` (Team ID da Apple, 10 caracteres), `ios_bundle_id`, `app_store_url` (https), `android_package` e `android_sha256` (lista das impressões digitais SHA-256 do certificado de assinatura, no formato `AB:CD:…`), todos obrigatórios juntos. `null` (padrão) desliga. `app_link_domain` é o domínio do convite (`{id}.link.pipeelo.com`): declare-o no app (Associated Domains no iOS, intent-filter com `autoVerify` no Android). O mesmo domínio publica os arquivos de verificação da Apple e do Google.",
                 "summary": "Registrar canal in-app",
                 "tags": [
                     "Canal In-App"
@@ -2450,7 +2508,7 @@
         "/app-channel/{id}": {
             "put": {
                 "operationId": "app-channel.update",
-                "description": "Atualiza o nome, a categoria, o assistente de IA e a URL de webhook do canal.",
+                "description": "Atualiza o nome, a categoria, o assistente de IA, a URL de webhook e o app (`mobile_app`, mesmo formato do registro) do canal. Campo ausente é preservado; `mobile_app` como `null` desliga o app.",
                 "summary": "Atualizar canal in-app",
                 "tags": [
                     "Canal In-App"
@@ -2523,7 +2581,7 @@
         "/website-channel/message/{identifier}": {
             "post": {
                 "operationId": "websiteChannelMessage.store",
-                "description": "Endpoint público, sem token. O `{identifier}` é o id do canal do site registrado em `POST /website-channel`.\n\n**Identificação:** o visitante é identificado pelo `external_id` — o token de sessão uuid v4 cunhado pelo widget no primeiro uso e guardado no navegador. O formato uuid é obrigatório (`422` caso contrário): o token é a proteção prática do socket e do histórico, então nunca use um dado do usuário (email, id no site) como token. No primeiro contato o visitante é criado automaticamente com o nome \"Visitante\" + os últimos 6 caracteres do token. O bloco `user` opcional declara os dados do cliente quando o site os conhece (ex.: área logada, via `Pipeelo(\"setUser\", …)` no snippet) — `user[name]`, `user[email]`, `user[phone]`, `user[document]`, `user[gender]`, `user[birthday]`, `user[country]`, `user[state]`, `user[city]`, `user[cep]`, `user[street]`, `user[number]` e `user[neighborhood]`, todos opcionais (JSON ou multipart): no primeiro contato entram no cadastro; nas mensagens seguintes preenchem apenas campos ainda vazios (o nome \"Visitante…\" conta como vazio) e nunca sobrescrevem dados já preenchidos. `user[gender]` aceita `masculino` ou `feminino` (também `masculine`/`feminine` ou `m`/`f`) e grava `masculine`/`feminine`; `user[birthday]` aceita `DD/MM/AAAA` ou `AAAA-MM-DD`; `user[cep]` aceita 8 dígitos, com ou sem hífen. Campo inválido no bloco é descartado em silêncio — a mensagem nunca é rejeitada por causa dele.\n\n**Conteúdo:** exatamente um por requisição — `text` (em `application/json` ou multipart) ou um arquivo em `multipart/form-data`: `image` (JPEG/PNG, até 50 MB), `audio` (AAC, MP3, MP4, OGG, WAV, WebM e outros, até 30 MB), `video` (MP4/3GP, até 100 MB) ou `document` (PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP e outros, até 50 MB) — ou, no lugar de qualquer um deles, o par `latitude` e `longitude` (graus decimais, de -90 a 90 e de -180 a 180, em `application/json` ou multipart), que grava uma mensagem de localização: os dois são obrigatórios juntos e não acompanham texto nem arquivo. Com `audio`, aceita `peaks[]` opcional — 64 inteiros de 0 a 100, um por barra da onda, medidos por quem gravou; saem como `peaks` no socket e no histórico. Junto com `text`, aceita `selected_value` opcional (máx. 64 caracteres) — o `value` do item escolhido quando o visitante responde a uma mensagem interativa (`items` no payload do socket/histórico). Ao receber a resposta, a mensagem interativa mais recente da conversa passa a expor o mesmo `selected_value` no histórico — use para desabilitar opções já respondidas.\n\n**Responder a uma mensagem:** com qualquer conteúdo, aceita `reply_to_id` opcional — o `message_id` (uuid) da mensagem que o visitante está respondendo, como no WhatsApp. A mensagem volta com a citação em `reply_to` no socket e no histórico; quando a original é do mesmo atendimento, o atendente e a IA também veem a qual mensagem ela responde.\n\n**Atendimento:** a mensagem entra no atendimento aberto do visitante neste canal; se não houver nenhum aberto, um novo é criado e segue o fluxo normal de fila. O visitante nunca tem mais de um atendimento aberto por canal. O `chat_id` devolvido no `201` diz em qual atendimento a mensagem caiu — compare com o atendimento que estava em tela para saber que um novo começou.\n\n**Respostas em tempo real:** a conversa segue o fluxo normal de atendimento (IA e atendentes). As respostas chegam no evento `website-channel.message` do canal público de websocket `website-channel.{identifier}.{external_id}` (protocolo Pusher, host `soketi.pipeelo.com`), sempre no mesmo formato de mensagem do histórico. O socket entrega os dois lados da conversa, incluindo o eco desta mensagem; mensagens perdidas com a página fechada não são reenviadas pelo socket — recarregue o histórico ao reabrir.\n\n**IA respondendo:** `ai_replying` diz se a IA vai responder a esta mensagem: `true` quando o atendimento está com a IA e a mensagem não é o comando `#sair`; `false` com atendente, na fila ou no `#sair`. No canal do site a IA responde na hora, sem o atraso configurado no agente — com `true`, mostre o \"digitando\" e segure o próximo envio (não a digitação) até chegar uma mensagem da empresa, o atendimento ser encerrado ou passarem 30 segundos. É uma previsão: se a resposta não vier, o tempo limite libera o envio.\n\n**Encerramento em tempo real:** o mesmo canal entrega o evento `website-channel.chat-closed` com `chat_id`, `ended_at` e `protocol` quando o atendimento é encerrado por um atendente, pela IA, por uma automação ou por inatividade. A partir daí ele vira só histórico: a próxima mensagem do visitante abre um atendimento novo. O evento é uma otimização de tempo real, não uma garantia de entrega — nem todo encerramento automático o emite, e o socket não reenvia o que passou com a página fechada. Quem manda no estado é o bloco `chats` de `GET /website-channel/history/{identifier}`: releia ao abrir a página e ao reconectar o websocket.\n\n**Observações:** não há deduplicação de reenvio no servidor — em caso de timeout, deduplique pelo `message_id` retornado. Visitante bloqueado recebe `200` com corpo vazio. Identificador inexistente retorna `404`. Limite: 60 requisições/minuto por visitante (`identifier` + `external_id`) e 240/minuto por IP — acima disso, `429`.",
+                "description": "Endpoint público, sem token. O `{identifier}` é o id do canal do site registrado em `POST /website-channel`.\n\n**Identificação:** o visitante é identificado pelo `external_id` — o token de sessão uuid v4 cunhado pelo widget no primeiro uso e guardado no navegador. O formato uuid é obrigatório (`422` caso contrário): o token é a proteção prática do socket e do histórico, então nunca use um dado do usuário (email, id no site) como token. No primeiro contato o visitante é criado automaticamente com o nome \"Visitante\" + os últimos 6 caracteres do token. O bloco `user` opcional declara os dados do cliente quando o site os conhece (ex.: área logada, via `Pipeelo(\"setUser\", …)` no snippet) — `user[name]`, `user[email]`, `user[phone]`, `user[document]`, `user[gender]`, `user[birthday]`, `user[country]`, `user[state]`, `user[city]`, `user[cep]`, `user[street]`, `user[number]` e `user[neighborhood]`, todos opcionais (JSON ou multipart): no primeiro contato entram no cadastro; nas mensagens seguintes preenchem apenas campos ainda vazios (o nome \"Visitante…\" conta como vazio) e nunca sobrescrevem dados já preenchidos. `user[gender]` aceita `masculino` ou `feminino` (também `masculine`/`feminine` ou `m`/`f`) e grava `masculine`/`feminine`; `user[birthday]` aceita `DD/MM/AAAA` ou `AAAA-MM-DD`; `user[cep]` aceita 8 dígitos, com ou sem hífen. Campo inválido no bloco é descartado em silêncio — a mensagem nunca é rejeitada por causa dele.\n\n**Conteúdo:** exatamente um por requisição — `text` (em `application/json` ou multipart) ou um arquivo em `multipart/form-data`: `image` (JPEG/PNG, até 50 MB), `audio` (AAC, MP3, MP4, OGG, WAV, WebM e outros, até 30 MB), `video` (MP4/3GP, até 100 MB) ou `document` (PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP e outros, até 50 MB) — ou, no lugar de qualquer um deles, o par `latitude` e `longitude` (graus decimais, de -90 a 90 e de -180 a 180, em `application/json` ou multipart), que grava uma mensagem de localização: os dois são obrigatórios juntos e não acompanham texto nem arquivo. Com `audio`, aceita `peaks[]` opcional — 64 inteiros de 0 a 100, um por barra da onda, medidos por quem gravou; saem como `peaks` no socket e no histórico. Junto com `text`, aceita `selected_value` opcional (máx. 64 caracteres) — o `value` do item escolhido quando o visitante responde a uma mensagem interativa (`items` no payload do socket/histórico). Ao receber a resposta, a mensagem interativa mais recente da conversa passa a expor o mesmo `selected_value` no histórico — use para desabilitar opções já respondidas.\n\n**Responder a uma mensagem:** com qualquer conteúdo, aceita `reply_to_id` opcional — o `message_id` (uuid) da mensagem que o visitante está respondendo, como no WhatsApp. A mensagem volta com a citação em `reply_to` no socket e no histórico; quando a original é do mesmo atendimento, o atendente e a IA também veem a qual mensagem ela responde.\n\n**Atendimento:** a mensagem entra no atendimento aberto do visitante neste canal; se não houver nenhum aberto, um novo é criado e segue o fluxo normal de fila. O visitante nunca tem mais de um atendimento aberto por canal. O `chat_id` devolvido no `201` diz em qual atendimento a mensagem caiu — compare com o atendimento que estava em tela para saber que um novo começou.\n\n**Respostas em tempo real:** a conversa segue o fluxo normal de atendimento (IA e atendentes). As respostas chegam no evento `website-channel.message` do canal público de websocket `website-channel.{identifier}.{external_id}` (protocolo Pusher, host `soketi.pipeelo.com`), sempre no mesmo formato de mensagem do histórico. O socket entrega os dois lados da conversa, incluindo o eco desta mensagem; mensagens perdidas com a página fechada não são reenviadas pelo socket — recarregue o histórico ao reabrir.\n\n**IA respondendo:** `ai_replying` diz se a IA vai responder a esta mensagem: `true` quando o atendimento está com a IA e a mensagem não é o comando `#sair`; `false` com atendente, na fila ou no `#sair`. No canal do site a IA responde na hora, sem o atraso configurado no agente — com `true`, mostre o \"digitando\" e segure o próximo envio (não a digitação) até chegar uma mensagem da empresa, o atendimento ser encerrado ou passarem 30 segundos. É uma previsão: se a resposta não vier, o tempo limite libera o envio.\n\n**Encerramento em tempo real:** o mesmo canal entrega o evento `website-channel.chat-closed` com `chat_id`, `ended_at` e `protocol` quando o atendimento é encerrado por um atendente, pela IA, por uma automação, por inatividade ou pelo próprio visitante (`POST /website-channel/close/{identifier}`). A partir daí ele vira só histórico: a próxima mensagem do visitante abre um atendimento novo. O evento é uma otimização de tempo real, não uma garantia de entrega — nem todo encerramento automático o emite, e o socket não reenvia o que passou com a página fechada. Quem manda no estado é o bloco `chats` de `GET /website-channel/history/{identifier}`: releia ao abrir a página e ao reconectar o websocket.\n\n**Observações:** não há deduplicação de reenvio no servidor — em caso de timeout, deduplique pelo `message_id` retornado. Visitante bloqueado recebe `200` com corpo vazio. Identificador inexistente retorna `404`. Limite: 60 requisições/minuto por visitante (`identifier` + `external_id`) e 240/minuto por IP — acima disso, `429`.",
                 "summary": "Enviar mensagem pelo widget (público)",
                 "tags": [
                     "Canal do Site"
@@ -3137,6 +3195,68 @@
                 "security": []
             }
         },
+        "/website-channel/close/{identifier}": {
+            "post": {
+                "operationId": "websiteChannelMessage.close",
+                "description": "Endpoint público, sem token: o visitante identificado por `external_id` encerra o atendimento `chat_id` pelo botão \"Encerrar\" do widget. Só funciona com `customer_can_close` ligado no canal; desligado, retorna `403`. Atendimento de outro visitante ou de outro canal, ou canal inexistente, retorna `404`.\n\nO encerramento é imediato e segue o fluxo normal: conta para quem estava com a conversa (o atendente; com a IA ou na fila, o robô), a linha do tempo registra o nome do visitante com a nota \"Encerrado pelo cliente no chat do site.\", a mensagem automática de encerramento é enviada e uma resposta da IA em andamento é interrompida. Retorna `chat_id`, `ended_at` e `protocol`, o mesmo formato do evento `website-channel.chat-closed`, que também é emitido. Atendimento já encerrado retorna os dados dele, sem encerrar de novo. Mesmo limite de requisições do endpoint de envio.",
+                "summary": "Encerrar conversa pelo visitante (público)",
+                "tags": [
+                    "Canal do Site"
+                ],
+                "parameters": [
+                    {
+                        "name": "identifier",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CloseWebsiteChannelChatRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "chat_id": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                        },
+                                        "ended_at": {
+                                            "type": "string",
+                                            "format": "date-time"
+                                        },
+                                        "protocol": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
         "/website-channel/read/{identifier}": {
             "post": {
                 "operationId": "websiteChannelMessage.read",
@@ -3218,7 +3338,7 @@
         "/website-channel/config/{identifier}": {
             "get": {
                 "operationId": "websiteChannelMessage.config",
-                "description": "Endpoint público, sem token: devolve a configuração do widget para o boot — `name`, `widget_color`, `welcome_message`, `theme` (`light`, `dark` ou `auto`, que segue o tema claro ou escuro do aparelho do visitante), `message_preview` (quando preenchida, o widget a exibe como teaser junto à bolha antes de abrir; `null` = sem teaser), `display_mode` (`floating` = bolha no canto; `fullscreen` = chat em tela cheia, sem bolha, teaser, minimizar ou branding), `pre_chat_form` (política de pré-chat; `null` = sem formulário), `launcher_image` (URL pública da imagem que preenche a bolha enquanto o chat está fechado; `null` = bolha padrão na cor do canal, com o ícone de balão) e `logo` (URL pública do logo da empresa; `null` = sem logo). O `{identifier}` é o id do canal registrado em `POST /website-channel`.\n\n`launcher_image` é para desenhar com recorte circular, preenchendo a bolha inteira — foto de quem atende, logo ou mascote. Com o chat aberto a imagem sai e volta o ícone de fechar na cor da marca. Campo ausente ou `null` = comportamento de hoje.\n\n`logo` é para desenhar inteiro (sem cortar) dentro de um círculo branco: no cabeçalho do chat, ao lado do nome no teaser e, na página aberta pelo link, como ícone da aba. Campo ausente ou `null` = inicial do nome do canal, como hoje.\n\n`pre_chat_form` é um objeto `{\"fields\": [\"name\", \"email\"]}` — os dados que o visitante precisa ter antes da primeira mensagem, na ordem de exibição, entre `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood`. Exiba o formulário só na primeira conversa (`GET /website-channel/history/{identifier}` com `data` e `chats` vazios) e só para os campos que o site ainda não declarou via `Pipeelo(\"setUser\", …)`; o que o visitante digitar vai no bloco `user` do envio de mensagem. Leitor tolerante: campo ausente, `null` ou `fields` vazio = sem formulário, e valores desconhecidos dentro de `fields` devem ser ignorados.\n\n`push_public_key` é a chave pública VAPID da plataforma, para o widget assinar notificações push do navegador (`null` = push desligado: não ofereça a inscrição). Só vale com o painel aberto em aba própria, como na tela cheia aberta pelo link — dentro de iframe o navegador não deixa pedir permissão.\n\nA resposta é cacheável (`Cache-Control` público de 5 minutos) — mudanças de configuração demoram esse tanto para refletir. Identificador inexistente retorna `404`. Limite: 300 requisições/minuto por IP.",
+                "description": "Endpoint público, sem token: devolve a configuração do widget para o boot — `name`, `widget_color`, `welcome_message`, `theme` (`light`, `dark` ou `auto`, que segue o tema claro ou escuro do aparelho do visitante), `message_preview` (quando preenchida, o widget a exibe como teaser junto à bolha antes de abrir; `null` = sem teaser), `display_mode` (`floating` = bolha no canto; `fullscreen` = chat em tela cheia, sem bolha, teaser, minimizar ou branding), `pre_chat_form` (política de pré-chat; `null` = sem formulário), `launcher_image` (URL pública da imagem que preenche a bolha enquanto o chat está fechado; `null` = bolha padrão na cor do canal, com o ícone de balão) e `logo` (URL pública do logo da empresa; `null` = sem logo). O `{identifier}` é o id do canal registrado em `POST /website-channel`.\n\n`launcher_image` é para desenhar com recorte circular, preenchendo a bolha inteira — foto de quem atende, logo ou mascote. Com o chat aberto a imagem sai e volta o ícone de fechar na cor da marca. Campo ausente ou `null` = comportamento de hoje.\n\n`logo` é para desenhar inteiro (sem cortar) dentro de um círculo branco: no cabeçalho do chat, ao lado do nome no teaser e, na página aberta pelo link, como ícone da aba. Campo ausente ou `null` = inicial do nome do canal, como hoje.\n\n`pre_chat_form` é um objeto `{\"fields\": [\"name\", \"email\"]}` — os dados que o visitante precisa ter antes da primeira mensagem, na ordem de exibição, entre `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood`. Exiba o formulário só na primeira conversa (`GET /website-channel/history/{identifier}` com `data` e `chats` vazios) e só para os campos que o site ainda não declarou via `Pipeelo(\"setUser\", …)`; o que o visitante digitar vai no bloco `user` do envio de mensagem. Leitor tolerante: campo ausente, `null` ou `fields` vazio = sem formulário, e valores desconhecidos dentro de `fields` devem ser ignorados.\n\n`push_public_key` é a chave pública VAPID da plataforma, para o widget assinar notificações push do navegador (`null` = push desligado: não ofereça a inscrição). Só vale com o painel aberto em aba própria, como na tela cheia aberta pelo link — dentro de iframe o navegador não deixa pedir permissão.\n\n`customer_can_close` liga o botão de encerrar: com `true` e um atendimento em andamento, mostre \"Encerrar\" no topo do chat e, depois da confirmação do visitante, chame `POST /website-channel/close/{identifier}`. Leitor tolerante: campo ausente, `null` ou `false` = sem botão.\n\nA resposta é cacheável (`Cache-Control` público de 5 minutos) — mudanças de configuração demoram esse tanto para refletir. Identificador inexistente retorna `404`. Limite: 300 requisições/minuto por IP.",
                 "summary": "Config do widget (público)",
                 "tags": [
                     "Canal do Site"
@@ -3309,6 +3429,9 @@
                                                 "null"
                                             ]
                                         },
+                                        "customer_can_close": {
+                                            "type": "boolean"
+                                        },
                                         "push_public_key": {
                                             "type": [
                                                 "string",
@@ -3353,7 +3476,7 @@
             },
             "post": {
                 "operationId": "website-channel.store",
-                "description": "Registra um site do tenant como canal de atendimento via widget. O `id` retornado é o identificador público de embed: ele vai no snippet colado no site (não é segredo) e identifica o canal nos endpoints públicos e no canal de websocket.\n\n`category_id` define a fila para onde as conversas vão no atendimento humano e `assistant_id` o agente de IA que atende primeiro; sem eles, vale a distribuição padrão da conta.\n\n`widget_color`, `welcome_message`, `theme` (`light`, `dark` ou `auto`, que segue o tema claro ou escuro do aparelho do visitante; padrão `light`), `message_preview` e `display_mode` compõem a configuração do widget, devolvida pelo endpoint público de config. `message_preview`, quando preenchida, aparece como teaser junto à bolha antes de o visitante abrir o widget. `display_mode` (`floating` ou `fullscreen`, padrão `floating`) define a apresentação: `floating` é a bolha no canto do site; `fullscreen` ocupa a tela toda para embutir o chat como app — sem bolha, sem teaser, sem minimizar e sem o branding da plataforma.\n\n`snippet_user_fields` é a lista de dados do cliente que o snippet deve declarar via `Pipeelo(\"setUser\", …)` — qualquer subconjunto de `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood`, ou `null` para nenhum. Serve ao painel para montar o código de embed: não entra na configuração pública do widget nem altera o comportamento do canal.\n\n`pre_chat_form` é a política de pré-chat: quais dados o visitante precisa ter antes da primeira mensagem. Objeto `{\"fields\": [\"name\", \"email\"]}`, com `fields` sendo um subconjunto não vazio e sem repetição de `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood` — a ordem gravada é a ordem de exibição no formulário. `null` (padrão) desliga o pré-chat. Diferente do `snippet_user_fields`, este campo vai para a configuração pública do widget: o formulário só aparece quando o site não declarou os dados via `Pipeelo(\"setUser\", …)`. O que o visitante digita chega pelo bloco `user` do envio de mensagem, como qualquer outro dado declarado.\n\n`mobile_app` liga o app do provedor ao canal, para o convite ao chat do site abrir o app instalado no celular. Objeto com `ios_team_id` (Team ID da Apple, 10 caracteres), `ios_bundle_id`, `app_store_url` (https), `android_package` e `android_sha256` (lista das impressões digitais SHA-256 do certificado de assinatura, no formato `AB:CD:…`), todos obrigatórios juntos. `null` (padrão) desliga. Com o app, o convite passa a ser `https://{id}.link.pipeelo.com/?c={código}`: o celular com o app abre o app; sem o app, abre a Play Store ou a App Store; o computador abre o chat do site. O mesmo endereço publica os arquivos de verificação da Apple e do Google.\n\nA imagem da bolha (`launcher_image`) e o logo (`logo`) não são aceitos aqui: têm endpoints próprios, `POST /website-channel/launcher-image/{id}` e `POST /website-channel/logo/{id}`, porque a URL é sempre produzida pela plataforma a partir de um upload.",
+                "description": "Registra um site do tenant como canal de atendimento via widget. O `id` retornado é o identificador público de embed: ele vai no snippet colado no site (não é segredo) e identifica o canal nos endpoints públicos e no canal de websocket.\n\n`category_id` define a fila para onde as conversas vão no atendimento humano e `assistant_id` o agente de IA que atende primeiro; sem eles, vale a distribuição padrão da conta.\n\n`widget_color`, `welcome_message`, `theme` (`light`, `dark` ou `auto`, que segue o tema claro ou escuro do aparelho do visitante; padrão `light`), `message_preview` e `display_mode` compõem a configuração do widget, devolvida pelo endpoint público de config. `message_preview`, quando preenchida, aparece como teaser junto à bolha antes de o visitante abrir o widget. `display_mode` (`floating` ou `fullscreen`, padrão `floating`) define a apresentação: `floating` é a bolha no canto do site; `fullscreen` ocupa a tela toda para embutir o chat como app — sem bolha, sem teaser, sem minimizar e sem o branding da plataforma.\n\n`snippet_user_fields` é a lista de dados do cliente que o snippet deve declarar via `Pipeelo(\"setUser\", …)` — qualquer subconjunto de `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood`, ou `null` para nenhum. Serve ao painel para montar o código de embed: não entra na configuração pública do widget nem altera o comportamento do canal.\n\n`pre_chat_form` é a política de pré-chat: quais dados o visitante precisa ter antes da primeira mensagem. Objeto `{\"fields\": [\"name\", \"email\"]}`, com `fields` sendo um subconjunto não vazio e sem repetição de `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood` — a ordem gravada é a ordem de exibição no formulário. `null` (padrão) desliga o pré-chat. Diferente do `snippet_user_fields`, este campo vai para a configuração pública do widget: o formulário só aparece quando o site não declarou os dados via `Pipeelo(\"setUser\", …)`. O que o visitante digita chega pelo bloco `user` do envio de mensagem, como qualquer outro dado declarado.\n\n`mobile_app` liga o app do provedor ao canal, para o convite ao chat do site abrir o app instalado no celular. Objeto com `ios_team_id` (Team ID da Apple, 10 caracteres), `ios_bundle_id`, `app_store_url` (https), `android_package` e `android_sha256` (lista das impressões digitais SHA-256 do certificado de assinatura, no formato `AB:CD:…`), todos obrigatórios juntos. `null` (padrão) desliga. Com o app, o convite passa a ser `https://{id}.link.pipeelo.com/?c={código}`: o celular com o app abre o app; sem o app, abre a Play Store ou a App Store; o computador abre o chat do site. O mesmo endereço publica os arquivos de verificação da Apple e do Google.\n\n`customer_can_close` (booleano, padrão `false`) mostra o botão \"Encerrar\" no topo do widget enquanto há um atendimento em andamento: o visitante confirma e o atendimento é encerrado na hora, via `POST /website-channel/close/{identifier}`.\n\nA imagem da bolha (`launcher_image`) e o logo (`logo`) não são aceitos aqui: têm endpoints próprios, `POST /website-channel/launcher-image/{id}` e `POST /website-channel/logo/{id}`, porque a URL é sempre produzida pela plataforma a partir de um upload.",
                 "summary": "Registrar canal do site",
                 "tags": [
                     "Canal do Site"
@@ -3391,7 +3514,7 @@
         "/website-channel/{id}": {
             "put": {
                 "operationId": "website-channel.update",
-                "description": "Atualiza o nome, a categoria, o assistente de IA, a cor, o tema, a mensagem de boas-vindas, o teaser (`message_preview`), o modo de exibição (`display_mode`), os campos de identificação do snippet (`snippet_user_fields`), a política de pré-chat (`pre_chat_form`) e o app do provedor (`mobile_app`, mesmo formato do registro) do widget. Campo ausente é preservado; `pre_chat_form` como `null` desliga o pré-chat e `mobile_app` como `null` desliga o app. A imagem da bolha (`launcher_image`) é ignorada aqui — use `POST /website-channel/launcher-image/{id}` e `DELETE /website-channel/launcher-image/{id}`. O logo (`logo`) também — use `POST /website-channel/logo/{id}` e `DELETE /website-channel/logo/{id}`. Mudanças de config podem levar alguns minutos para refletir no widget, por causa do cache do endpoint público.",
+                "description": "Atualiza o nome, a categoria, o assistente de IA, a cor, o tema, a mensagem de boas-vindas, o teaser (`message_preview`), o modo de exibição (`display_mode`), os campos de identificação do snippet (`snippet_user_fields`), a política de pré-chat (`pre_chat_form`), o app do provedor (`mobile_app`, mesmo formato do registro) e o encerramento pelo visitante (`customer_can_close`) do widget. Campo ausente é preservado; `pre_chat_form` como `null` desliga o pré-chat e `mobile_app` como `null` desliga o app. A imagem da bolha (`launcher_image`) é ignorada aqui — use `POST /website-channel/launcher-image/{id}` e `DELETE /website-channel/launcher-image/{id}`. O logo (`logo`) também — use `POST /website-channel/logo/{id}` e `DELETE /website-channel/logo/{id}`. Mudanças de config podem levar alguns minutos para refletir no widget, por causa do cache do endpoint público.",
                 "summary": "Atualizar canal do site",
                 "tags": [
                     "Canal do Site"
@@ -3702,7 +3825,7 @@
             },
             "post": {
                 "operationId": "categories.store",
-                "description": "Cria uma categoria (fila de atendimento). `reassign_after_minutes` liga a reatribuição automática do chat quando o atendente fica sem responder; `reassign_offline_after_minutes` substitui essa margem enquanto o atendente está offline — vazio usa a mesma margem nos dois casos; `reassign_paused_after_minutes` substitui essa margem enquanto o atendente está em pausa (ou caiu offline logo depois de pausar) e a pausa começou há menos minutos que esse valor — serve para dar mais tempo, então use um valor maior que `reassign_after_minutes`; vazio mantém o comportamento atual; `reassign_to_fallback` envia o chat para `fallback_category_id` em vez da própria fila e exige esse campo preenchido; `reassign_off_hours_category_id` define o departamento que recebe o chat quando a reatribuição acontece com a categoria fora do horário de atendimento ou em feriado (sem horário próprio, vale o do tenant), no lugar da própria fila ou de `fallback_category_id`; não tem efeito com `reassign_business_hours_only` ligado e, vazio, mantém o comportamento atual; `reassign_business_hours_only` restringe a reatribuição ao horário de atendimento da categoria; `reassign_offline_only` restringe a reatribuição a quando o atendente está offline e, ligado, a margem que vale é a de `reassign_offline_after_minutes`. `distribution_type` define a distribuição da fila: `least-busy` (padrão) envia ao atendente com mais vagas livres; `round-robin` reveza — recebe quem está há mais tempo sem receber conversa, e quem fica disponível (login, volta de pausa, entrada na categoria) entra no fim do rodízio; `manual` não entrega sozinho: a conversa espera até um atendente da categoria pegar, na tela de atendimento, a que espera há mais tempo, respeitando o limite de atendimentos simultâneos e `distribute_business_hours_only`; peso e `is_backup` não valem nele. `round_robin_keep_turn_on_pause` (só no `round-robin`) faz quem volta da pausa manter o lugar no rodízio — se a vez passou durante a pausa, recebe a próxima conversa; desligado (padrão), vai para o fim. O peso do atendente na categoria (`category_weights` em `POST /users` e `PUT /users/{user}`, 1 a 10) multiplica a fatia dele: no `round-robin` ele ocupa `peso` posições do rodízio; no `least-busy` cada conversa aberta conta 1/peso e os empates são sorteados na proporção do peso. O atendente com `is_backup` na categoria (no mesmo `category_weights`) é reserva: só recebe quando nenhum atendente da categoria sem `is_backup` pode receber — em pausa, de férias, no limite de atendimentos simultâneos ou offline quando a regra de online exige; sobrando só reservas, elas dividem as conversas pela mesma regra. `distribute_business_hours_only` restringe a distribuição automática da fila ao horário de atendimento da categoria (ou do tenant, quando a categoria não tem horário próprio); fechada ou em feriado, a categoria segura as conversas na própria fila — sem redirecionar para `fallback_category_id` — envia a mensagem automática de ausência ao cliente e não avisa posição na fila. `limit_customer_initiated_only` faz o limite de atendimentos simultâneos (da categoria, reduzido, do atendente ou o global) contar só as conversas iniciadas pelo cliente — primeira mensagem do cliente; desligado (padrão), conta todas as conversas abertas do atendente. `group_id` vincula a categoria a um grupo de departamento; envie `null` para desvincular. Os usuários vinculados ao grupo ganham a categoria.",
+                "description": "Cria uma categoria (fila de atendimento). `reassign_after_minutes` liga a reatribuição automática do chat quando o atendente fica sem responder; `reassign_offline_after_minutes` substitui essa margem enquanto o atendente está offline — vazio usa a mesma margem nos dois casos; `reassign_paused_after_minutes` substitui essa margem enquanto o atendente está em pausa (ou caiu offline logo depois de pausar) e a pausa começou há menos minutos que esse valor — serve para dar mais tempo, então use um valor maior que `reassign_after_minutes`; vazio mantém o comportamento atual; `reassign_to_fallback` envia o chat para `fallback_category_id` em vez da própria fila e exige esse campo preenchido; `reassign_off_hours_category_id` define o departamento que recebe o chat quando a reatribuição acontece com a categoria fora do horário de atendimento ou em feriado (sem horário próprio, vale o do tenant), no lugar da própria fila ou de `fallback_category_id`; não tem efeito com `reassign_business_hours_only` ligado e, vazio, mantém o comportamento atual; `reassign_business_hours_only` restringe a reatribuição ao horário de atendimento da categoria; `reassign_offline_only` restringe a reatribuição a quando o atendente está offline e, ligado, a margem que vale é a de `reassign_offline_after_minutes`. Com a configuração `AUTO_PAUSE_IDLE_USERS` ligada, a pausa por Inatividade conta como offline nessas regras e não usa `reassign_paused_after_minutes`; e, quando o atendente fica offline ou inativo, as conversas abertas dele em que o cliente já escreveu, que tiveram mensagem nas últimas 24 horas e que ainda não contam margem (menos as arquivadas e as marcadas como respondidas) passam a contar a margem offline a partir desse momento — se ele volta antes, nada muda. `distribution_type` define a distribuição da fila: `least-busy` (padrão) envia ao atendente com mais vagas livres; `round-robin` reveza — recebe quem está há mais tempo sem receber conversa, e quem fica disponível (login, volta de pausa, entrada na categoria) entra no fim do rodízio; `manual` não entrega sozinho: a conversa espera até um atendente da categoria pegar, na tela de atendimento, a que espera há mais tempo, respeitando o limite de atendimentos simultâneos e `distribute_business_hours_only`; peso e `is_backup` não valem nele. `round_robin_keep_turn_on_pause` (só no `round-robin`) faz quem volta da pausa manter o lugar no rodízio — se a vez passou durante a pausa, recebe a próxima conversa; desligado (padrão), vai para o fim. O peso do atendente na categoria (`category_weights` em `POST /users` e `PUT /users/{user}`, 1 a 10) multiplica a fatia dele: no `round-robin` ele ocupa `peso` posições do rodízio; no `least-busy` cada conversa aberta conta 1/peso e os empates são sorteados na proporção do peso. O atendente com `is_backup` na categoria (no mesmo `category_weights`) é reserva: só recebe quando nenhum atendente da categoria sem `is_backup` pode receber — em pausa, de férias, no limite de atendimentos simultâneos ou offline quando a regra de online exige; sobrando só reservas, elas dividem as conversas pela mesma regra. `distribute_business_hours_only` restringe a distribuição automática da fila ao horário de atendimento da categoria (ou do tenant, quando a categoria não tem horário próprio); fechada ou em feriado, a categoria segura as conversas na própria fila — sem redirecionar para `fallback_category_id` — envia a mensagem automática de ausência ao cliente e não avisa posição na fila. `limit_customer_initiated_only` faz o limite de atendimentos simultâneos (da categoria, reduzido, do atendente ou o global) contar só as conversas iniciadas pelo cliente — primeira mensagem do cliente; desligado (padrão), conta todas as conversas abertas do atendente. `group_id` vincula a categoria a um grupo de departamento; envie `null` para desvincular. Os usuários vinculados ao grupo ganham a categoria.",
                 "summary": "Criar categoria",
                 "tags": [
                     "Categorias"
@@ -4197,7 +4320,7 @@
         "/calls/dial": {
             "post": {
                 "operationId": "call.dial",
-                "description": "Inicia uma chamada de saída em contas `direct`: cria a chamada, liga a perna SIP do agente autenticado (atendida automaticamente pelo softphone) e conecta ao número de destino com o caller ID do número informado. Retorna o `call_id` para correlação no softphone. Em contas `direct` a perna do cliente sai pelo tronco da operadora do tenant e o destino é validado antes de discar: só passam os prefixos liberados (Brasil por padrão) e os prefixos tarifados `0300`, `0500` e `0900` são bloqueados (422); o tenant também é limitado a 20 discagens por minuto (429). Números de contas Twilio e números do WhatsApp são recusados.",
+                "description": "Inicia uma chamada de saída em contas `direct`: cria a chamada, liga a perna SIP do agente autenticado (atendida automaticamente pelo softphone) e conecta ao número de destino com o caller ID do número informado. Retorna o `call_id` para correlação no softphone. Em contas `direct` a perna do cliente sai pelo tronco da operadora do tenant e o destino é validado antes de discar: só passam os prefixos liberados (Brasil por padrão) e os prefixos tarifados `0300`, `0500` e `0900` são bloqueados (422); o tenant também é limitado a 20 discagens por minuto (429). Números de contas Twilio são recusados. Números do WhatsApp Cloud só discam quando o cliente autorizou ligações nesse número (`call_permission_expires_at` em `GET /chats/{chatId}`); sem permissão, responde 422.",
                 "summary": "Discar para um cliente (click-to-call)",
                 "tags": [
                     "Chamadas"
@@ -5550,7 +5673,7 @@
         "/chats/list-enabled-channels": {
             "get": {
                 "operationId": "chat.getListEnabledChannels",
-                "description": "Retorna os canais de mensagem com conta conectada no tenant e seus subcanais, na ordem WHATSAPP_OFFICIAL, WHATSAPP_CLOUD, WHATSAPP_GO, FACEBOOK_MESSENGER, INSTAGRAM, TELEGRAM, APP, WEBSITE, seguidos de IMPORTED (sempre presente, sem subcanais; cobre também IMPORTED_HISTORY) e SIMULATION (só para usuários com papel `support`). Sem parâmetros, o WHATSAPP_GO traz também os números desconectados que já foram conectados alguma vez, para uso em filtros. Com `can_initiate=1`, devolve apenas os canais que podem abrir conversa — WHATSAPP_OFFICIAL, WHATSAPP_CLOUD e WHATSAPP_GO (só números conectados). Com `available_for_new_chat=1`, devolve apenas os números de WhatsApp liberados para abrir conversa manual e, quando o usuário logado tem `sub_channel_ids`, só os números dessa lista; admin, support e bot veem todos.",
+                "description": "Retorna os canais de mensagem com conta conectada no tenant e seus subcanais, na ordem WHATSAPP_OFFICIAL, WHATSAPP_CLOUD, WHATSAPP_GO, FACEBOOK_MESSENGER, INSTAGRAM, TELEGRAM, APP, WEBSITE, seguidos de IMPORTED (sempre presente, sem subcanais; cobre também IMPORTED_HISTORY) e SIMULATION (só para usuários com papel `support`). Sem parâmetros, o WHATSAPP_GO traz também os números desconectados que já foram conectados alguma vez, para uso em filtros. Com `can_initiate=1`, devolve apenas os canais que podem abrir conversa — WHATSAPP_OFFICIAL, WHATSAPP_CLOUD e WHATSAPP_GO (só números conectados). Com `available_for_new_chat=1`, devolve apenas os números de WhatsApp liberados para abrir conversa manual e, quando o usuário logado tem `sub_channel_ids`, só os números dessa lista; admin, support e bot veem todos. Cada subcanal APP traz `has_mobile_app`: `true` quando o canal tem o app configurado (`mobile_app`) e pode receber o convite do WhatsApp.",
                 "summary": "Listar canais habilitados",
                 "tags": [
                     "Conversas"
@@ -6230,7 +6353,7 @@
         "/chats/{chatId}": {
             "get": {
                 "operationId": "chat.details",
-                "description": "Retorna os detalhes da conversa: dados do cliente, atendente, departamento atual (`category_id`) e a linha do tempo de mensagens e ações. `can_return_to_whatsapp` vem `true` quando a conversa está aberta no chat do site, veio do WhatsApp Official ou Cloud e pode voltar para ele por `PATCH /chats/return-to-whatsapp`; nos demais casos o campo não vem. Mensagem que falhou no WhatsApp Official ou Cloud traz `failure_reason` com o código e o motivo informados pela Meta (ex.: `131049 - This message was not delivered to maintain healthy ecosystem engagement.`); sem motivo, o campo não vem. `rating_users` lista os atendentes da conversa encerrada com nota, com `id`, `name`, `is_rating_excluded` (`true` quando a nota não conta para ele) e `is_participant` (`false` quando ele só recebeu a conversa e não escreveu nela; nesse caso a nota ainda não conta para ele). A nota de cada um muda por `PATCH /chats/rating-exclusion`. O bot, o suporte e os usuários removidos ficam de fora; com a conversa aberta, sem nota ou sem atendente, o campo não vem.",
+                "description": "Retorna os detalhes da conversa: dados do cliente, atendente, departamento atual (`category_id`) e a linha do tempo de mensagens e ações. `can_return_to_whatsapp` vem `true` quando a conversa está aberta no chat do site ou no app, veio do WhatsApp Official ou Cloud e pode voltar para ele por `PATCH /chats/return-to-whatsapp`; nos demais casos o campo não vem. Mensagem que falhou no WhatsApp Official ou Cloud traz `failure_reason` com o código e o motivo informados pela Meta (ex.: `131049 - This message was not delivered to maintain healthy ecosystem engagement.`); sem motivo, o campo não vem. `rating_users` lista os atendentes da conversa encerrada com nota, com `id`, `name`, `is_rating_excluded` (`true` quando a nota não conta para ele) e `is_participant` (`false` quando ele só recebeu a conversa e não escreveu nela; nesse caso a nota ainda não conta para ele). A nota de cada um muda por `PATCH /chats/rating-exclusion`. O bot, o suporte e os usuários removidos ficam de fora; com a conversa aberta, sem nota ou sem atendente, o campo não vem. `call_permission_expires_at` diz se o cliente autorizou ligações pelo WhatsApp Cloud nesse número: timestamp Unix (segundos) do fim da permissão temporária, `-1` para permissão permanente e `null` sem permissão ou fora do WhatsApp Cloud.",
                 "summary": "Consultar conversa",
                 "tags": [
                     "Conversas"
@@ -10876,7 +10999,7 @@
         "/chats/message/interactive": {
             "post": {
                 "operationId": "chatMessage.sendInteractiveMessage",
-                "description": "Envia uma mensagem com opções clicáveis (`text` + `items`, cada item com `title`, `value` e `description` opcional). No WhatsApp, até 3 itens viram botões de resposta rápida; de 4 a 10, um menu de lista aberto pelo botão `button_label` (canais WhatsApp aceitam no máximo 10 itens). Nos demais canais, os itens viram quick replies (Messenger/Instagram), teclado inline (Telegram) ou lista no widget (Site/App). A escolha do cliente chega como mensagem recebida com `selected_value` igual ao `value` do item. Para um botão que abre um link, envie `link` (`label` até 20 caracteres e `url` https) no lugar de `items`; os dois juntos dão 422. O botão de link funciona só em WhatsApp Official e WhatsApp Cloud (400 nos demais canais). Em conversa fechada há mais de 90 dias, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\"",
+                "description": "Envia uma mensagem com opções clicáveis (`text` + `items`, cada item com `title`, `value` e `description` opcional). No WhatsApp, até 3 itens viram botões de resposta rápida; de 4 a 10, um menu de lista aberto pelo botão `button_label` (canais WhatsApp aceitam no máximo 10 itens). Nos demais canais, os itens viram quick replies (Messenger/Instagram), teclado inline (Telegram) ou lista no widget (Site/App). A escolha do cliente chega como mensagem recebida com `selected_value` igual ao `value` do item. Para um botão que abre um link, envie `link` (`label` até 20 caracteres e `url` https) no lugar de `items`; os dois juntos dão 422. O botão de link funciona só em WhatsApp Official e WhatsApp Cloud (400 nos demais canais). Para pedir ao cliente permissão para receber ligações pelo WhatsApp, envie `call_permission` `true` com o `text` e sem `items` nem `link` (422 com eles); funciona só em WhatsApp Cloud (400 nos demais canais) e dentro da janela de 24 horas. Responde 422 com \"O WhatsApp permite só 1 pedido de permissão a cada 24 h e 2 a cada 7 dias para o mesmo cliente. Tente de novo mais tarde.\" e `code` `call_permission_request_limit` quando passa do limite de pedidos, e com \"O cliente já autorizou ligações permanentes neste número.\" e `code` `call_permission_already_permanent` quando o cliente já deu permissão permanente. A resposta do cliente chega como mensagem recebida com o texto \"Cliente autorizou ligações pelo WhatsApp\" ou \"Cliente recusou ligações pelo WhatsApp\" e não aciona a IA. Em conversa fechada há mais de 90 dias, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\"",
                 "summary": "Enviar mensagem interativa",
                 "tags": [
                     "Mensagens"
@@ -10933,7 +11056,7 @@
         "/chats/message/web-chat-invite": {
             "post": {
                 "operationId": "chatMessage.sendWebChatInvite",
-                "description": "Envia um texto com o botão \"Continuar por aqui\" que abre a mesma conversa no chat do site (canal Website), sem custo por mensagem. A API gera o link sozinha: cria ou reaproveita a identidade do cliente no canal do site e deixa um convite pendente por 7 dias; quando o cliente abre o link, a conversa troca de canal e continua com o mesmo atendente. Disponível em conversas WhatsApp Official e WhatsApp Cloud dentro da janela de atendimento (400 nos demais canais). `button_label` é opcional (até 20 caracteres, padrão \"Continuar por aqui\"). `website_channel_id` só é obrigatório quando o tenant tem mais de um canal do site (422 sem ele); com um único canal, a API usa esse canal. Opcionalmente, o convite leva um arquivo no topo: `image` (JPG ou PNG, até 5 MB), `video` (MP4, até 16 MB) ou `document` (formatos aceitos pelo WhatsApp), um só por convite, em multipart/form-data — nesse caso `is_add_user_name` vai como `1` ou `0`, e a mensagem volta com o tipo do arquivo (`image`, `video` ou `document`), o caminho do arquivo e o `link` do botão; arquivo fora do tamanho ou do formato responde 422. No lugar do arquivo, dá para mandar o link dele (http ou https) em `image_url`, `video_url` ou `document_url`, também em JSON. A API baixa o arquivo na primeira vez e reaproveita nos convites seguintes com o mesmo link; para trocar o arquivo, troque o link. Na primeira vez de um link, pedidos ao mesmo tempo esperam o download; se passar de 15 segundos, respondem 400 e basta repetir. Se o link não termina com a extensão do arquivo, a API usa a do conteúdo. Link que não abre responde 400 e nada é enviado. Arquivo e link juntos, ou dois tipos, respondem 422. Em conversa fechada há mais de 90 dias, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\"",
+                "description": "Envia um texto com o botão \"Continuar por aqui\" que abre a mesma conversa no chat do site (canal Website), sem custo por mensagem. A API gera o link sozinha: cria ou reaproveita a identidade do cliente no canal do site e deixa um convite pendente por 7 dias; quando o cliente abre o link, a conversa troca de canal e continua com o mesmo atendente. Disponível em conversas WhatsApp Official e WhatsApp Cloud dentro da janela de atendimento (400 nos demais canais). `button_label` é opcional (até 20 caracteres, padrão \"Continuar por aqui\"). `website_channel_id` só é obrigatório quando o tenant tem mais de um canal do site (422 sem ele); com um único canal, a API usa esse canal. Com `app_channel_id` (canal in-app com `mobile_app`), o botão abre o app do provedor no lugar do chat do site: o link `https://{app_channel_id}.link.pipeelo.com/?c={código}` vale 7 dias e uma vez só, e o app conclui a troca por `POST /app-channel/claim/{identifier}`. Canal in-app desconhecido, sem `mobile_app` ou enviado junto com `website_channel_id` responde 422. Opcionalmente, o convite leva um arquivo no topo: `image` (JPG ou PNG, até 5 MB), `video` (MP4, até 16 MB) ou `document` (formatos aceitos pelo WhatsApp), um só por convite, em multipart/form-data — nesse caso `is_add_user_name` vai como `1` ou `0`, e a mensagem volta com o tipo do arquivo (`image`, `video` ou `document`), o caminho do arquivo e o `link` do botão; arquivo fora do tamanho ou do formato responde 422. No lugar do arquivo, dá para mandar o link dele (http ou https) em `image_url`, `video_url` ou `document_url`, também em JSON. A API baixa o arquivo na primeira vez e reaproveita nos convites seguintes com o mesmo link; para trocar o arquivo, troque o link. Na primeira vez de um link, pedidos ao mesmo tempo esperam o download; se passar de 15 segundos, respondem 400 e basta repetir. Se o link não termina com a extensão do arquivo, a API usa a do conteúdo. Link que não abre responde 400 e nada é enviado. Arquivo e link juntos, ou dois tipos, respondem 422. Em conversa fechada há mais de 90 dias, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\"",
                 "summary": "Convidar para o chat web",
                 "tags": [
                     "Mensagens"
@@ -13090,6 +13213,24 @@
                                             "description": "Recebidas que caíram no recado."
                                         },
                                         "average_duration": {
+                                            "type": "integer",
+                                            "description": "Duração média das atendidas, em segundos."
+                                        },
+                                        "csat": {
+                                            "type": [
+                                                "number",
+                                                "null"
+                                            ],
+                                            "description": "Percentual das respostas satisfeitas (4 e 5 na escala `1-5`, 9 e 10 na `0-10`); `null` sem resposta."
+                                        },
+                                        "nps": {
+                                            "type": [
+                                                "number",
+                                                "null"
+                                            ],
+                                            "description": "NPS das respostas na escala `0-10`: percentual de notas 9 e 10 menos o de notas 0 a 6; `null` sem resposta nessa escala."
+                                        },
+                                        "rating_responses": {
                                             "type": "integer",
                                             "description": "Duração média das atendidas, em segundos."
                                         },
@@ -15273,7 +15414,7 @@
         "/analytics/chat/reason-events": {
             "get": {
                 "operationId": "analytics.chat.close-events",
-                "description": "Retorna o total de encerramentos por motivo no período, com o motivo mais e menos frequente. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna o total de encerramentos por motivo no período, com o motivo mais e menos frequente. `chats` conta as conversas com ao menos um motivo, uma vez cada; `total` soma os motivos, e uma conversa pode ter vários. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
                 "summary": "Consultar motivos de encerramento agregados",
                 "tags": [
                     "Métricas de conversas"
@@ -15439,6 +15580,9 @@
                                         "total": {
                                             "type": "integer"
                                         },
+                                        "chats": {
+                                            "type": "integer"
+                                        },
                                         "reasons": {
                                             "type": "array",
                                             "items": {
@@ -15460,6 +15604,7 @@
                                     },
                                     "required": [
                                         "total",
+                                        "chats",
                                         "reasons"
                                     ]
                                 }
@@ -17420,7 +17565,7 @@
         "/notifier/adapters": {
             "get": {
                 "operationId": "notifier.adapters",
-                "description": "Retorna os adaptadores do motor interno disponíveis conforme o setor do tenant, com os campos de formulário (nome, tipo, obrigatoriedade, default e opções; `options_source: integration` = opções lidas do ERP em `GET /notifier/field-options/{adapter}/{field}`) e as variáveis de template de cada um. `supports_fallback_template` indica que o adaptador aceita `fallback_template_id` no `fetch_config`: um template reserva, sem o botão de pagamento, com as próprias variáveis em `fallback_template_parameters_body` e `fallback_template_parameter_header`, enviado quando o registro não tem nenhuma forma de pagamento ou não tem o dado de alguma variável do principal. Sem `fallback_template_parameters_body`, o reserva usa o mapeamento do principal e cobre só o registro sem forma de pagamento.",
+                "description": "Retorna os adaptadores do motor interno disponíveis conforme o setor do tenant, com os campos de formulário (nome, tipo, obrigatoriedade, default e opções; `options_source: integration` = opções lidas do ERP em `GET /notifier/field-options/{adapter}/{field}`) e as variáveis de template de cada um. `supports_fallback_template` indica que o adaptador aceita `fallback_template_id` no `fetch_config`: um template reserva, sem o botão de pagamento, com as próprias variáveis em `fallback_template_parameters_body` e `fallback_template_parameter_header`, enviado quando o registro não tem nenhuma forma de pagamento ou não tem o dado de alguma variável do principal. Sem `fallback_template_parameters_body`, o reserva usa o mapeamento do principal e cobre só o registro sem forma de pagamento. `supports_fetch_interval` indica que o adaptador aceita a busca com intervalo (`fetch_interval_hours` em `POST /notifier`).",
                 "summary": "Listar adaptadores do motor interno",
                 "tags": [
                     "Notificadores"
@@ -17455,6 +17600,9 @@
                                                         "supports_fallback_template": {
                                                             "type": "boolean"
                                                         },
+                                                        "supports_fetch_interval": {
+                                                            "type": "boolean"
+                                                        },
                                                         "fields": {
                                                             "type": "array",
                                                             "items": {
@@ -17472,6 +17620,7 @@
                                                         "name",
                                                         "is_file",
                                                         "supports_fallback_template",
+                                                        "supports_fetch_interval",
                                                         "fields",
                                                         "variables"
                                                     ]
@@ -17936,7 +18085,7 @@
             },
             "post": {
                 "operationId": "notifier.store",
-                "description": "Cria um notificador. `dispatch_config.message_channel` aceita `WHATSAPP_OFFICIAL` (padrão), `WHATSAPP_CLOUD` ou `WHATSAPP_GO`. No `WHATSAPP_GO` não há template: `dispatch_config.message` traz o texto do aviso, com as variáveis do adapter no formato `{{name}}`, e `dispatch_config.sub_channel_id` indica a conexão do Go; os dois são obrigatórios nesse canal. No Go, `send_pix_button` e `send_boleto_button` do `fetch_config` mandam o código PIX e a linha digitável em mensagens separadas, logo depois do aviso, e a fatura sem os dois vai só com o texto. `dispatch_config.goal_name` (até 255 caracteres) e `dispatch_config.goal_description` definem o objetivo opcional do notificador, que a IA da Análise julga quando a conversa fecha; só um dos dois → 422.",
+                "description": "Cria um notificador. `dispatch_config.message_channel` aceita `WHATSAPP_OFFICIAL` (padrão), `WHATSAPP_CLOUD` ou `WHATSAPP_GO`. No `WHATSAPP_GO` não há template: `dispatch_config.message` traz o texto do aviso, com as variáveis do adapter no formato `{{name}}`, e `dispatch_config.sub_channel_id` indica a conexão do Go; os dois são obrigatórios nesse canal. No Go, `send_pix_button` e `send_boleto_button` do `fetch_config` mandam o código PIX e a linha digitável em mensagens separadas, logo depois do aviso, e a fatura sem os dois vai só com o texto. `dispatch_config.goal_name` (até 255 caracteres) e `dispatch_config.goal_description` definem o objetivo opcional do notificador, que a IA da Análise julga quando a conversa fecha; só um dos dois → 422. `fetch_interval_hours` liga a busca com intervalo, só nos adaptadores com `supports_fetch_interval` em `GET /notifier/adapters`: o notificador busca e envia a cada N horas, de `dispatch_at` até `dispatch_until` (HH:MM, padrão 20:00), nos dias de `dispatch_days`. A regra pede N de 2 ou mais, `fetch_config.cooldown_days` de 1 ou mais e `dispatch_at` antes de `dispatch_until`; fora dela → 422. `fetch_interval_hours` 0 volta para a busca diária. No `made4graph-offline`, `fetch_config.min_hours` abaixo de 13 → 422, porque a CPE pode levar até 12 h para falar com o ACS.",
                 "summary": "Criar notificador",
                 "tags": [
                     "Notificadores"
@@ -18006,7 +18155,7 @@
             },
             "put": {
                 "operationId": "notifier.update",
-                "description": "Atualiza um notificador com as mesmas regras de canal e de objetivo de `POST /notifier`: no `WHATSAPP_GO`, `dispatch_config.message` e `dispatch_config.sub_channel_id` são obrigatórios. O `dispatch_config` enviado troca o atual inteiro, com o objetivo junto. Enquanto a busca do notificador roda ou há notificações aguardando envio, só passa a chamada que traz apenas `enabled` (ligar ou desligar); com qualquer outro campo, responde 409.",
+                "description": "Atualiza um notificador com as mesmas regras de canal e de objetivo de `POST /notifier`: no `WHATSAPP_GO`, `dispatch_config.message` e `dispatch_config.sub_channel_id` são obrigatórios. O `dispatch_config` enviado troca o atual inteiro, com o objetivo junto. Enquanto a busca do notificador roda ou há notificações aguardando envio, só passa a chamada que traz apenas `enabled` (ligar ou desligar); com qualquer outro campo, responde 409. `fetch_interval_hours`, `dispatch_until` e o `fetch_config.min_hours` do `made4graph-offline` seguem as regras de `POST /notifier`, conferidas no estado final (o que vem na chamada mais o que já está salvo); a chamada que traz só `enabled` não confere as regras. Trocar para um adaptador sem intervalo exige `fetch_interval_hours` 0.",
                 "summary": "Atualizar notificador",
                 "tags": [
                     "Notificadores"
@@ -18077,8 +18226,8 @@
         },
         "/notifier/dispatch": {
             "post": {
-                "operationId": "domain.notifier.notifier.dispatch_155",
-                "description": "Dispara o envio de um template WhatsApp para o cliente informado e registra o disparo. Aceita arquivo em `template_file` (upload) ou `template_file_url`. Templates com botão `ORDER_DETAILS` exigem o objeto `order_details` com `reference_id`, `value` em centavos (`8990`) ou em reais com vírgula ou ponto (`89,90`, `89.90` ou `R$ 89,90`), `product_name` e ao menos uma forma de pagamento: PIX (`type`, `code`, `merchant_name`, `key`; `key_type` opcional — `CNPJ`, `CPF`, `EVP`, `PHONE` ou `EMAIL`, padrão `CNPJ`) e/ou boleto (`digitable_line`, linha digitável com ou sem formatação). Com as duas, o WhatsApp mostra os botões de copiar o código Pix e o código do boleto. Sem o objeto a chamada responde 400. Se o notificador não for do motor interno e tiver tags de inclusão (`include_tag_ids` no `fetch_config`), o cliente sem nenhuma dessas tags não recebe e a chamada responde 422. Se tiver tags de exclusão (`exclude_tag_ids` no `fetch_config`), o cliente com uma dessas tags não recebe e a chamada responde 422. No notificador do `WHATSAPP_GO` não há template: a API envia o texto de `dispatch_config.message` trocando cada variável (`{{name}}`) pelo valor de `parameters_body`, na ordem em que as variáveis aparecem no texto ou pelo nome, com `parameters_body` como objeto. O arquivo vai como documento, com o texto na legenda. `order_details` é opcional: `code` (PIX copia e cola) e `digitable_line` vão em mensagens separadas, logo depois do aviso. Variável sem valor responde 400 e conexão do Go desconectada responde 403; nos dois casos a conversa não é aberta.",
+                "operationId": "domain.notifier.notifier.dispatch_157",
+                "description": "Dispara o envio de um template WhatsApp para o cliente informado e registra o disparo. Aceita arquivo em `template_file` (upload) ou `template_file_url`. Templates com botão `ORDER_DETAILS` exigem o objeto `order_details` com `reference_id`, `value` em centavos (`8990`) ou em reais com vírgula ou ponto (`89,90`, `89.90` ou `R$ 89,90`), `product_name` e ao menos uma forma de pagamento: PIX (`type`, `code`, `merchant_name`, `key`; `key_type` opcional — `CNPJ`, `CPF`, `EVP`, `PHONE` ou `EMAIL`, padrão `CNPJ`) e/ou boleto (`digitable_line`, linha digitável com ou sem formatação). Com as duas, o WhatsApp mostra os botões de copiar o código Pix e o código do boleto. Os campos também podem vir fora do objeto, com ponto ou sublinhado no nome (`order_details.value`, `order_details_value`); se vierem também dentro do objeto, valem os de dentro. Sem o objeto a chamada responde 400. Se o notificador não for do motor interno e tiver tags de inclusão (`include_tag_ids` no `fetch_config`), o cliente sem nenhuma dessas tags não recebe e a chamada responde 422. Se tiver tags de exclusão (`exclude_tag_ids` no `fetch_config`), o cliente com uma dessas tags não recebe e a chamada responde 422. No notificador do `WHATSAPP_GO` não há template: a API envia o texto de `dispatch_config.message` trocando cada variável (`{{name}}`) pelo valor de `parameters_body`, na ordem em que as variáveis aparecem no texto ou pelo nome, com `parameters_body` como objeto. O arquivo vai como documento, com o texto na legenda. `order_details` é opcional: `code` (PIX copia e cola) e `digitable_line` vão em mensagens separadas, logo depois do aviso. Variável sem valor responde 400 e conexão do Go desconectada responde 403; nos dois casos a conversa não é aberta.",
                 "summary": "Disparar notificação",
                 "tags": [
                     "Notificadores"
@@ -18115,7 +18264,7 @@
         },
         "/notifier/dispatch/{notifierId}": {
             "post": {
-                "operationId": "domain.notifier.notifier.dispatch_156",
+                "operationId": "domain.notifier.notifier.dispatch_158",
                 "description": "Variante de `POST /notifier/dispatch` com o notificador identificado na URL.",
                 "summary": "Disparar notificação por id",
                 "tags": [
@@ -18216,7 +18365,7 @@
         "/notifier/trigger/{notifierId}": {
             "post": {
                 "operationId": "notifier.trigger",
-                "description": "Aciona agora a busca de um notificador do motor interno (outros retornam 404).",
+                "description": "Aciona agora a busca de um notificador do motor interno (outros retornam 404). Com uma busca em andamento, retorna 409. Com `fetch_interval_hours`, a busca não agenda envio próprio: as pendências saem com o próximo horário.",
                 "summary": "Acionar busca do notificador",
                 "tags": [
                     "Notificadores"
@@ -18259,7 +18408,7 @@
         "/notifier/retry/{notifierId}": {
             "post": {
                 "operationId": "notifier.retry",
-                "description": "Reexecuta a busca de um notificador do motor interno habilitado (outros retornam 422), com `days_offset` opcional substituindo o configurado. A busca só preenche os disparos pendentes, sem enviar: eles saem em `POST /notifier/dispatches/send/{notifierId}` ou no próximo `dispatch_at`. Pendências já existentes para o mesmo telefone não são substituídas. Com uma busca em andamento, retorna 409. Limite de 2 reprocessamentos por dia por notificador (400).",
+                "description": "Reexecuta a busca de um notificador do motor interno habilitado (outros retornam 422), com `days_offset` opcional substituindo o configurado. A busca só preenche os disparos pendentes, sem enviar: eles saem em `POST /notifier/dispatches/send/{notifierId}` ou no próximo `dispatch_at` (com `fetch_interval_hours`, no próximo horário). Pendências já existentes para o mesmo telefone não são substituídas. Com uma busca em andamento, retorna 409. Limite de 2 reprocessamentos por dia por notificador (400).",
                 "summary": "Reprocessar busca do notificador",
                 "tags": [
                     "Notificadores"
@@ -19943,7 +20092,7 @@
             },
             "put": {
                 "operationId": "users.update",
-                "description": "Atualiza os dados do usuário. `can_view_all_departments` (o gerente vê todos os departamentos no monitoramento e nos relatórios) só é gravado quando quem edita é admin ou support; o mesmo vale para `can_access_monitoring` (o atendente acessa o monitoramento), para `can_close_without_ai` (o atendente vê a opção de fechar a conversa sem passar pela IA de encerramento, mesmo quando a configuração `AI_CHAT_CLOSER` mostra a opção só para os outros perfis) e para `sub_channel_ids` (os números de WhatsApp que o usuário pode usar para iniciar conversa; `null` ou lista vazia libera todos); para os demais papéis, os quatro campos são ignorados. Mudar o cargo (`role_id`) para admin, support ou bot só é aceito quando quem edita é admin, support ou bot; reenviar o cargo atual não conta como mudança. Fora disso, retorna `422`. `group_ids` substitui os grupos vinculados; omitido, os vínculos não mudam. Quando `categories` ou `group_ids` é enviado, as categorias dos grupos vinculados sempre entram na lista; sem `categories`, as atuais são mantidas. `category_weights` (lista de `{category_id, distribution_weight, is_backup}`, peso de 1 a 10) muda o peso e a reserva do usuário nas categorias enviadas e só vale junto com `categories` ou `group_ids`; a categoria sem peso na lista mantém o atual, e a que entra sem peso começa com 1. `is_backup` omitido mantém o atual, e a categoria que entra sem ele começa com `false`. O `distribution_weight` do usuário, se enviado, é ignorado. Mudar `status` para `deactivated` encerra as sessões do usuário, exceto quando ele mesmo se desativa. `pause_reason_id` é o motivo da pausa e vale junto com `status: paused`. Quando a empresa tem motivos de pausa e o usuário pausa a si mesmo, o motivo é obrigatório; o tempo por dia de cada motivo vale só para o atendente. Retorna `422` quando falta o motivo, quando o motivo não existe, quando o atendente já usou o tempo do motivo no dia, quando o motivo vem na pausa de outro usuário ou quando o usuário já está em pausa. A pausa feita por outro usuário fica sem motivo, e `status: paused` sem motivo para quem já está em pausa mantém a pausa.",
+                "description": "Atualiza os dados do usuário. `can_view_all_departments` (o gerente vê todos os departamentos no monitoramento e nos relatórios) só é gravado quando quem edita é admin ou support; o mesmo vale para `can_access_monitoring` (o atendente acessa o monitoramento), para `can_close_without_ai` (o atendente vê a opção de fechar a conversa sem passar pela IA de encerramento, mesmo quando a configuração `AI_CHAT_CLOSER` mostra a opção só para os outros perfis) e para `sub_channel_ids` (os números de WhatsApp que o usuário pode usar para iniciar conversa; `null` ou lista vazia libera todos); para os demais papéis, os quatro campos são ignorados. Mudar o cargo (`role_id`) para admin, support ou bot só é aceito quando quem edita é admin, support ou bot; reenviar o cargo atual não conta como mudança. Fora disso, retorna `422`. `group_ids` substitui os grupos vinculados; omitido, os vínculos não mudam. Quando `categories` ou `group_ids` é enviado, as categorias dos grupos vinculados sempre entram na lista; sem `categories`, as atuais são mantidas. `category_weights` (lista de `{category_id, distribution_weight, is_backup}`, peso de 1 a 10) muda o peso e a reserva do usuário nas categorias enviadas e só vale junto com `categories` ou `group_ids`; a categoria sem peso na lista mantém o atual, e a que entra sem peso começa com 1. `is_backup` omitido mantém o atual, e a categoria que entra sem ele começa com `false`. O `distribution_weight` do usuário, se enviado, é ignorado. Mudar `status` para `deactivated` encerra as sessões do usuário, exceto quando ele mesmo se desativa. `pause_reason_id` é o motivo da pausa e vale junto com `status: paused`. Quando a empresa tem motivos de pausa e o usuário pausa a si mesmo, o motivo é obrigatório; o tempo por dia de cada motivo vale só para o atendente. O motivo Inatividade, que o sistema cria na primeira pausa automática por inatividade (`AUTO_PAUSE_IDLE_USERS`), não conta para essa regra e não pode ser escolhido. Retorna `422` quando falta o motivo, quando o motivo não existe ou é o Inatividade, quando o atendente já usou o tempo do motivo no dia, quando o motivo vem na pausa de outro usuário ou quando o usuário já está em pausa. A pausa feita por outro usuário fica sem motivo, e `status: paused` sem motivo para quem já está em pausa mantém a pausa.",
                 "summary": "Atualizar usuário",
                 "tags": [
                     "Usuários"
@@ -22910,6 +23059,15 @@
                     },
                     "webhook_url": {
                         "type": "string"
+                    },
+                    "mobile_app": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "app_link_domain": {
+                        "type": "string"
                     }
                 },
                 "title": "AppChannelData"
@@ -24078,6 +24236,12 @@
                             "type": "string"
                         }
                     },
+                    "call_permission_expires_at": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "page": {
                         "type": "integer"
                     },
@@ -24095,6 +24259,7 @@
                     "chat_id",
                     "message_channel",
                     "last_customer_session",
+                    "call_permission_expires_at",
                     "page",
                     "per_page",
                     "data"
@@ -24309,6 +24474,24 @@
                 ],
                 "title": "ChooseWhatsappGoGroupRequest"
             },
+            "ClaimAppChannelInviteRequest": {
+                "type": "object",
+                "properties": {
+                    "external_id": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "code": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                    }
+                },
+                "required": [
+                    "external_id",
+                    "code"
+                ],
+                "title": "ClaimAppChannelInviteRequest"
+            },
             "CloseChatRequest": {
                 "type": "object",
                 "properties": {
@@ -24384,6 +24567,24 @@
                     }
                 },
                 "title": "CloseMultipleChatsRequest"
+            },
+            "CloseWebsiteChannelChatRequest": {
+                "type": "object",
+                "properties": {
+                    "external_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "chat_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "external_id",
+                    "chat_id"
+                ],
+                "title": "CloseWebsiteChannelChatRequest"
             },
             "CreateCallAccountRequest": {
                 "type": "object",
@@ -25614,6 +25815,18 @@
                     "dispatch_days": {
                         "type": [
                             "string",
+                            "null"
+                        ]
+                    },
+                    "dispatch_until": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fetch_interval_hours": {
+                        "type": [
+                            "integer",
                             "null"
                         ]
                     },
@@ -28002,6 +28215,39 @@
                         ],
                         "format": "uri",
                         "maxLength": 255
+                    },
+                    "mobile_app": {
+                        "type": "object",
+                        "properties": {
+                            "ios_team_id": {
+                                "type": "string",
+                                "pattern": "^[A-Z0-9]{10}$"
+                            },
+                            "ios_bundle_id": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
+                                "maxLength": 255
+                            },
+                            "app_store_url": {
+                                "type": "string",
+                                "format": "uri",
+                                "maxLength": 255
+                            },
+                            "android_package": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$",
+                                "maxLength": 255
+                            },
+                            "android_sha256": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string",
+                                    "pattern": "^([0-9A-F]{2}:){31}[0-9A-F]{2}$"
+                                },
+                                "minItems": 1,
+                                "uniqueItems": true
+                            }
+                        }
                     }
                 },
                 "required": [
@@ -28249,6 +28495,9 @@
                                 "uniqueItems": true
                             }
                         }
+                    },
+                    "customer_can_close": {
+                        "type": "boolean"
                     },
                     "mobile_app": {
                         "type": "object",
@@ -29141,6 +29390,16 @@
                                 "format": "uri"
                             }
                         }
+                    },
+                    "call_permission": {
+                        "enum": [
+                            "yes",
+                            "on",
+                            "1",
+                            1,
+                            "true",
+                            true
+                        ]
                     }
                 },
                 "required": [
@@ -29548,6 +29807,13 @@
                         "maxLength": 20
                     },
                     "website_channel_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    },
+                    "app_channel_id": {
                         "type": [
                             "string",
                             "null"
@@ -30297,6 +30563,39 @@
                         ],
                         "format": "uri",
                         "maxLength": 255
+                    },
+                    "mobile_app": {
+                        "type": "object",
+                        "properties": {
+                            "ios_team_id": {
+                                "type": "string",
+                                "pattern": "^[A-Z0-9]{10}$"
+                            },
+                            "ios_bundle_id": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
+                                "maxLength": 255
+                            },
+                            "app_store_url": {
+                                "type": "string",
+                                "format": "uri",
+                                "maxLength": 255
+                            },
+                            "android_package": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$",
+                                "maxLength": 255
+                            },
+                            "android_sha256": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string",
+                                    "pattern": "^([0-9A-F]{2}:){31}[0-9A-F]{2}$"
+                                },
+                                "minItems": 1,
+                                "uniqueItems": true
+                            }
+                        }
                     }
                 },
                 "title": "UpdateAppChannelRequest"
@@ -31188,6 +31487,18 @@
                             "null"
                         ]
                     },
+                    "dispatch_until": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fetch_interval_hours": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "fetch_config": {
                         "type": [
                             "array",
@@ -31777,6 +32088,9 @@
                             }
                         }
                     },
+                    "customer_can_close": {
+                        "type": "boolean"
+                    },
                     "mobile_app": {
                         "type": "object",
                         "properties": {
@@ -32315,6 +32629,9 @@
                     },
                     "logo": {
                         "type": "string"
+                    },
+                    "customer_can_close": {
+                        "type": "boolean"
                     },
                     "mobile_app": {
                         "type": "array",
