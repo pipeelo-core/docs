@@ -8193,6 +8193,300 @@
                 }
             }
         },
+        "/google-business": {
+            "get": {
+                "operationId": "google-business.index",
+                "description": "Retorna os locais do Google conectados, ordenados por nome. `auth_failed_at` vem preenchido quando o Google recusou o acesso e o local precisa ser reconectado.",
+                "summary": "Listar locais do Google",
+                "tags": [
+                    "Google"
+                ],
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/GoogleBusinessLocationData"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "google-business.store",
+                "description": "Segundo passo da conexão. Conecta os locais escolhidos (`location_ids`) com o `connect_token` do passo anterior, que só pode ser usado uma vez. Local não verificado, de outro workspace ou fora da lista do token é ignorado com o motivo. Local já conectado no workspace é reconectado: troca o token e mantém id, departamento e agente. Local removido antes é restaurado.",
+                "summary": "Conectar locais do Google",
+                "tags": [
+                    "Google"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RegisterGoogleBusinessRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "connected": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string",
+                                                        "format": "uuid"
+                                                    },
+                                                    "tenant_id": {
+                                                        "type": "string",
+                                                        "format": "uuid"
+                                                    },
+                                                    "account_id": {
+                                                        "type": "string"
+                                                    },
+                                                    "location_id": {
+                                                        "type": "string"
+                                                    },
+                                                    "title": {
+                                                        "type": "string"
+                                                    },
+                                                    "category_id": {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "description": "Ausente quando o local não tem departamento."
+                                                    },
+                                                    "assistant_id": {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "description": "Ausente quando o local não tem agente."
+                                                    },
+                                                    "auth_failed_at": {
+                                                        "type": "string",
+                                                        "format": "date-time",
+                                                        "description": "Ausente enquanto o Google aceita o acesso."
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "tenant_id",
+                                                    "account_id",
+                                                    "location_id",
+                                                    "title"
+                                                ]
+                                            }
+                                        },
+                                        "skipped": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "location_id": {
+                                                        "type": "string"
+                                                    },
+                                                    "title": {
+                                                        "type": "string"
+                                                    },
+                                                    "reason": {
+                                                        "type": "string",
+                                                        "description": "location_not_found, location_not_verified, location_already_registered ou notifications_in_use."
+                                                    }
+                                                },
+                                                "required": [
+                                                    "location_id",
+                                                    "title",
+                                                    "reason"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "connected",
+                                        "skipped"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/google-business/locations": {
+            "post": {
+                "operationId": "google-business.locations",
+                "description": "Primeiro passo da conexão. Troca o `code` do OAuth do Google (com o mesmo `redirect_uri` usado no login) pelo token, lista as contas e os locais que o usuário vê e devolve cada local com nome, endereço, se é verificado e se já está conectado em outro workspace. O `connect_token` vale por 10 minutos e é usado no `POST /google-business`.",
+                "summary": "Buscar locais da conta Google",
+                "tags": [
+                    "Google"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GetGoogleLocationsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "connect_token": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Nulo quando a conta não tem nenhum local."
+                                        },
+                                        "locations": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "location_id": {
+                                                        "type": "string"
+                                                    },
+                                                    "title": {
+                                                        "type": "string"
+                                                    },
+                                                    "address": {
+                                                        "type": "string"
+                                                    },
+                                                    "verified": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "in_other_workspace": {
+                                                        "type": "boolean"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "location_id",
+                                                    "title",
+                                                    "address",
+                                                    "verified",
+                                                    "in_other_workspace"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "connect_token",
+                                        "locations"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/google-business/{id}": {
+            "put": {
+                "operationId": "google-business.update",
+                "description": "Atualiza o departamento e o agente de IA de um local do Google conectado.",
+                "summary": "Atualizar local do Google",
+                "tags": [
+                    "Google"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateGoogleBusinessRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GoogleBusinessLocationData"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "googleBusiness.destroy",
+                "description": "Remove o local. Recusa com 422 quando há atendimento aberto no local.",
+                "summary": "Remover local do Google",
+                "tags": [
+                    "Google"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/channel-groups": {
             "get": {
                 "operationId": "channel-groups.index",
@@ -26428,6 +26722,52 @@
                 },
                 "title": "FacebookMessengerData"
             },
+            "GetGoogleLocationsRequest": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "redirect_uri": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code",
+                    "redirect_uri"
+                ],
+                "title": "GetGoogleLocationsRequest"
+            },
+            "GoogleBusinessLocationData": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "tenant_id": {
+                        "type": "string"
+                    },
+                    "account_id": {
+                        "type": "string"
+                    },
+                    "location_id": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "category_id": {
+                        "type": "string"
+                    },
+                    "assistant_id": {
+                        "type": "string"
+                    },
+                    "auth_failed_at": {
+                        "type": "string"
+                    }
+                },
+                "title": "GoogleBusinessLocationData"
+            },
             "HolidayData": {
                 "type": "object",
                 "properties": {
@@ -27703,6 +28043,41 @@
                     }
                 },
                 "title": "RegisterFacebookMessengerRequest"
+            },
+            "RegisterGoogleBusinessRequest": {
+                "type": "object",
+                "properties": {
+                    "connect_token": {
+                        "type": "string"
+                    },
+                    "location_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                    },
+                    "category_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    },
+                    "assistant_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "connect_token",
+                    "location_ids"
+                ],
+                "title": "RegisterGoogleBusinessRequest"
             },
             "RegisterInstagramRequest": {
                 "type": "object",
@@ -30492,6 +30867,26 @@
                 },
                 "title": "UpdateFacebookMessengerRequest"
             },
+            "UpdateGoogleBusinessRequest": {
+                "type": "object",
+                "properties": {
+                    "category_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    },
+                    "assistant_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    }
+                },
+                "title": "UpdateGoogleBusinessRequest"
+            },
             "UpdateHolidayRequest": {
                 "type": "object",
                 "properties": {
@@ -33004,6 +33399,10 @@
             "description": "Contas do Instagram conectadas."
         },
         {
+            "name": "Google",
+            "description": "Locais do Perfil da Empresa no Google conectados, para receber e responder avaliações."
+        },
+        {
             "name": "Telegram",
             "description": "Bots do Telegram conectados."
         },
@@ -33160,6 +33559,7 @@
                 "WhatsApp Cloud",
                 "Facebook Messenger",
                 "Instagram",
+                "Google",
                 "Telegram",
                 "Canal In-App",
                 "Canal do Site"
