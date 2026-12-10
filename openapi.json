@@ -1748,7 +1748,7 @@
         "/chats/return-to-whatsapp": {
             "patch": {
                 "operationId": "chats.return-to-whatsapp",
-                "description": "Devolve ao número de WhatsApp de origem (Official ou Cloud) a conversa informada em `chat_id` que foi para o chat do site. É a mesma conversa: só o canal muda, e a troca fica no histórico de ações. Dentro da janela de 24 horas do WhatsApp, quando há respostas da empresa que o cliente não viu no site: se a conversa está com a IA, ela é acionada para retomar o atendimento lá com uma mensagem nova; se está com um atendente, essas respostas são reenviadas, sem virar mensagem nova, e uma nota do bot registra o reenvio. Fora da janela nada é enviado e a próxima mensagem precisa ser um modelo. Retorna 400 para conversa encerrada e 422 quando a conversa não está no chat do site vinda do WhatsApp Official ou Cloud, quando o número de origem não existe mais ou quando já existe uma conversa aberta com atendente nesse número.",
+                "description": "Devolve ao número de WhatsApp de origem (Official ou Cloud) a conversa informada em `chat_id` que foi para o chat do site. É a mesma conversa: só o canal muda, e a troca fica no histórico de ações. Dentro da janela de 24 horas do WhatsApp, quando há respostas da empresa que o cliente não viu no site, essas respostas são reenviadas, sem virar mensagem nova, e uma nota do bot registra o reenvio. Fora da janela nada é enviado e a próxima mensagem precisa ser um modelo. Retorna 400 para conversa encerrada e 422 quando a conversa não está no chat do site vinda do WhatsApp Official ou Cloud, quando o número de origem não existe mais ou quando já existe uma conversa aberta com atendente nesse número.",
                 "summary": "Voltar conversa para o WhatsApp",
                 "tags": [
                     "Ações de conversa"
@@ -3218,7 +3218,7 @@
         "/website-channel/config/{identifier}": {
             "get": {
                 "operationId": "websiteChannelMessage.config",
-                "description": "Endpoint público, sem token: devolve a configuração do widget para o boot — `name`, `widget_color`, `welcome_message`, `theme` (`light` ou `dark`), `message_preview` (quando preenchida, o widget a exibe como teaser junto à bolha antes de abrir; `null` = sem teaser), `display_mode` (`floating` = bolha no canto; `fullscreen` = chat em tela cheia, sem bolha, teaser, minimizar ou branding), `pre_chat_form` (política de pré-chat; `null` = sem formulário) e `launcher_image` (URL pública da imagem que preenche a bolha enquanto o chat está fechado; `null` = bolha padrão na cor do canal, com o ícone de balão). O `{identifier}` é o id do canal registrado em `POST /website-channel`.\n\n`launcher_image` é para desenhar com recorte circular, preenchendo a bolha inteira — foto de quem atende, logo ou mascote. Com o chat aberto a imagem sai e volta o ícone de fechar na cor da marca. Campo ausente ou `null` = comportamento de hoje.\n\n`pre_chat_form` é um objeto `{\"fields\": [\"name\", \"email\"]}` — os dados que o visitante precisa ter antes da primeira mensagem, na ordem de exibição, entre `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood`. Exiba o formulário só na primeira conversa (`GET /website-channel/history/{identifier}` com `data` e `chats` vazios) e só para os campos que o site ainda não declarou via `Pipeelo(\"setUser\", …)`; o que o visitante digitar vai no bloco `user` do envio de mensagem. Leitor tolerante: campo ausente, `null` ou `fields` vazio = sem formulário, e valores desconhecidos dentro de `fields` devem ser ignorados.\n\n`push_public_key` é a chave pública VAPID da plataforma, para o widget assinar notificações push do navegador (`null` = push desligado: não ofereça a inscrição). Só vale com o painel aberto em aba própria, como na tela cheia aberta pelo link — dentro de iframe o navegador não deixa pedir permissão.\n\nA resposta é cacheável (`Cache-Control` público de 5 minutos) — mudanças de configuração demoram esse tanto para refletir. Identificador inexistente retorna `404`. Limite: 300 requisições/minuto por IP.",
+                "description": "Endpoint público, sem token: devolve a configuração do widget para o boot — `name`, `widget_color`, `welcome_message`, `theme` (`light`, `dark` ou `auto`, que segue o tema claro ou escuro do aparelho do visitante), `message_preview` (quando preenchida, o widget a exibe como teaser junto à bolha antes de abrir; `null` = sem teaser), `display_mode` (`floating` = bolha no canto; `fullscreen` = chat em tela cheia, sem bolha, teaser, minimizar ou branding), `pre_chat_form` (política de pré-chat; `null` = sem formulário), `launcher_image` (URL pública da imagem que preenche a bolha enquanto o chat está fechado; `null` = bolha padrão na cor do canal, com o ícone de balão) e `logo` (URL pública do logo da empresa; `null` = sem logo). O `{identifier}` é o id do canal registrado em `POST /website-channel`.\n\n`launcher_image` é para desenhar com recorte circular, preenchendo a bolha inteira — foto de quem atende, logo ou mascote. Com o chat aberto a imagem sai e volta o ícone de fechar na cor da marca. Campo ausente ou `null` = comportamento de hoje.\n\n`logo` é para desenhar inteiro (sem cortar) dentro de um círculo branco: no cabeçalho do chat, ao lado do nome no teaser e, na página aberta pelo link, como ícone da aba. Campo ausente ou `null` = inicial do nome do canal, como hoje.\n\n`pre_chat_form` é um objeto `{\"fields\": [\"name\", \"email\"]}` — os dados que o visitante precisa ter antes da primeira mensagem, na ordem de exibição, entre `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood`. Exiba o formulário só na primeira conversa (`GET /website-channel/history/{identifier}` com `data` e `chats` vazios) e só para os campos que o site ainda não declarou via `Pipeelo(\"setUser\", …)`; o que o visitante digitar vai no bloco `user` do envio de mensagem. Leitor tolerante: campo ausente, `null` ou `fields` vazio = sem formulário, e valores desconhecidos dentro de `fields` devem ser ignorados.\n\n`push_public_key` é a chave pública VAPID da plataforma, para o widget assinar notificações push do navegador (`null` = push desligado: não ofereça a inscrição). Só vale com o painel aberto em aba própria, como na tela cheia aberta pelo link — dentro de iframe o navegador não deixa pedir permissão.\n\nA resposta é cacheável (`Cache-Control` público de 5 minutos) — mudanças de configuração demoram esse tanto para refletir. Identificador inexistente retorna `404`. Limite: 300 requisições/minuto por IP.",
                 "summary": "Config do widget (público)",
                 "tags": [
                     "Canal do Site"
@@ -3260,7 +3260,8 @@
                                             "type": "string",
                                             "enum": [
                                                 "light",
-                                                "dark"
+                                                "dark",
+                                                "auto"
                                             ]
                                         },
                                         "message_preview": {
@@ -3297,6 +3298,12 @@
                                             }
                                         },
                                         "launcher_image": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "logo": {
                                             "type": [
                                                 "string",
                                                 "null"
@@ -3346,7 +3353,7 @@
             },
             "post": {
                 "operationId": "website-channel.store",
-                "description": "Registra um site do tenant como canal de atendimento via widget. O `id` retornado é o identificador público de embed: ele vai no snippet colado no site (não é segredo) e identifica o canal nos endpoints públicos e no canal de websocket.\n\n`category_id` define a fila para onde as conversas vão no atendimento humano e `assistant_id` o agente de IA que atende primeiro; sem eles, vale a distribuição padrão da conta.\n\n`widget_color`, `welcome_message`, `theme` (`light` ou `dark`, padrão `light`), `message_preview` e `display_mode` compõem a configuração do widget, devolvida pelo endpoint público de config. `message_preview`, quando preenchida, aparece como teaser junto à bolha antes de o visitante abrir o widget. `display_mode` (`floating` ou `fullscreen`, padrão `floating`) define a apresentação: `floating` é a bolha no canto do site; `fullscreen` ocupa a tela toda para embutir o chat como app — sem bolha, sem teaser, sem minimizar e sem o branding da plataforma.\n\n`snippet_user_fields` é a lista de dados do cliente que o snippet deve declarar via `Pipeelo(\"setUser\", …)` — qualquer subconjunto de `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood`, ou `null` para nenhum. Serve ao painel para montar o código de embed: não entra na configuração pública do widget nem altera o comportamento do canal.\n\n`pre_chat_form` é a política de pré-chat: quais dados o visitante precisa ter antes da primeira mensagem. Objeto `{\"fields\": [\"name\", \"email\"]}`, com `fields` sendo um subconjunto não vazio e sem repetição de `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood` — a ordem gravada é a ordem de exibição no formulário. `null` (padrão) desliga o pré-chat. Diferente do `snippet_user_fields`, este campo vai para a configuração pública do widget: o formulário só aparece quando o site não declarou os dados via `Pipeelo(\"setUser\", …)`. O que o visitante digita chega pelo bloco `user` do envio de mensagem, como qualquer outro dado declarado.\n\n`mobile_app` liga o app do provedor ao canal, para o convite ao chat do site abrir o app instalado no celular. Objeto com `ios_team_id` (Team ID da Apple, 10 caracteres), `ios_bundle_id`, `app_store_url` (https), `android_package` e `android_sha256` (lista das impressões digitais SHA-256 do certificado de assinatura, no formato `AB:CD:…`), todos obrigatórios juntos. `null` (padrão) desliga. Com o app, o convite passa a ser `https://{id}.link.pipeelo.com/?c={código}`: o celular com o app abre o app; sem o app, abre a Play Store ou a App Store; o computador abre o chat do site. O mesmo endereço publica os arquivos de verificação da Apple e do Google.\n\nA imagem da bolha (`launcher_image`) não é aceita aqui: ela tem endpoint próprio, `POST /website-channel/launcher-image/{id}`, porque a URL é sempre produzida pela plataforma a partir de um upload.",
+                "description": "Registra um site do tenant como canal de atendimento via widget. O `id` retornado é o identificador público de embed: ele vai no snippet colado no site (não é segredo) e identifica o canal nos endpoints públicos e no canal de websocket.\n\n`category_id` define a fila para onde as conversas vão no atendimento humano e `assistant_id` o agente de IA que atende primeiro; sem eles, vale a distribuição padrão da conta.\n\n`widget_color`, `welcome_message`, `theme` (`light`, `dark` ou `auto`, que segue o tema claro ou escuro do aparelho do visitante; padrão `light`), `message_preview` e `display_mode` compõem a configuração do widget, devolvida pelo endpoint público de config. `message_preview`, quando preenchida, aparece como teaser junto à bolha antes de o visitante abrir o widget. `display_mode` (`floating` ou `fullscreen`, padrão `floating`) define a apresentação: `floating` é a bolha no canto do site; `fullscreen` ocupa a tela toda para embutir o chat como app — sem bolha, sem teaser, sem minimizar e sem o branding da plataforma.\n\n`snippet_user_fields` é a lista de dados do cliente que o snippet deve declarar via `Pipeelo(\"setUser\", …)` — qualquer subconjunto de `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood`, ou `null` para nenhum. Serve ao painel para montar o código de embed: não entra na configuração pública do widget nem altera o comportamento do canal.\n\n`pre_chat_form` é a política de pré-chat: quais dados o visitante precisa ter antes da primeira mensagem. Objeto `{\"fields\": [\"name\", \"email\"]}`, com `fields` sendo um subconjunto não vazio e sem repetição de `name`, `email`, `phone`, `document`, `gender`, `birthday`, `country`, `state`, `city`, `cep`, `street`, `number` e `neighborhood` — a ordem gravada é a ordem de exibição no formulário. `null` (padrão) desliga o pré-chat. Diferente do `snippet_user_fields`, este campo vai para a configuração pública do widget: o formulário só aparece quando o site não declarou os dados via `Pipeelo(\"setUser\", …)`. O que o visitante digita chega pelo bloco `user` do envio de mensagem, como qualquer outro dado declarado.\n\n`mobile_app` liga o app do provedor ao canal, para o convite ao chat do site abrir o app instalado no celular. Objeto com `ios_team_id` (Team ID da Apple, 10 caracteres), `ios_bundle_id`, `app_store_url` (https), `android_package` e `android_sha256` (lista das impressões digitais SHA-256 do certificado de assinatura, no formato `AB:CD:…`), todos obrigatórios juntos. `null` (padrão) desliga. Com o app, o convite passa a ser `https://{id}.link.pipeelo.com/?c={código}`: o celular com o app abre o app; sem o app, abre a Play Store ou a App Store; o computador abre o chat do site. O mesmo endereço publica os arquivos de verificação da Apple e do Google.\n\nA imagem da bolha (`launcher_image`) e o logo (`logo`) não são aceitos aqui: têm endpoints próprios, `POST /website-channel/launcher-image/{id}` e `POST /website-channel/logo/{id}`, porque a URL é sempre produzida pela plataforma a partir de um upload.",
                 "summary": "Registrar canal do site",
                 "tags": [
                     "Canal do Site"
@@ -3384,7 +3391,7 @@
         "/website-channel/{id}": {
             "put": {
                 "operationId": "website-channel.update",
-                "description": "Atualiza o nome, a categoria, o assistente de IA, a cor, o tema, a mensagem de boas-vindas, o teaser (`message_preview`), o modo de exibição (`display_mode`), os campos de identificação do snippet (`snippet_user_fields`), a política de pré-chat (`pre_chat_form`) e o app do provedor (`mobile_app`, mesmo formato do registro) do widget. Campo ausente é preservado; `pre_chat_form` como `null` desliga o pré-chat e `mobile_app` como `null` desliga o app. A imagem da bolha (`launcher_image`) é ignorada aqui — use `POST /website-channel/launcher-image/{id}` e `DELETE /website-channel/launcher-image/{id}`. Mudanças de config podem levar alguns minutos para refletir no widget, por causa do cache do endpoint público.",
+                "description": "Atualiza o nome, a categoria, o assistente de IA, a cor, o tema, a mensagem de boas-vindas, o teaser (`message_preview`), o modo de exibição (`display_mode`), os campos de identificação do snippet (`snippet_user_fields`), a política de pré-chat (`pre_chat_form`) e o app do provedor (`mobile_app`, mesmo formato do registro) do widget. Campo ausente é preservado; `pre_chat_form` como `null` desliga o pré-chat e `mobile_app` como `null` desliga o app. A imagem da bolha (`launcher_image`) é ignorada aqui — use `POST /website-channel/launcher-image/{id}` e `DELETE /website-channel/launcher-image/{id}`. O logo (`logo`) também — use `POST /website-channel/logo/{id}` e `DELETE /website-channel/logo/{id}`. Mudanças de config podem levar alguns minutos para refletir no widget, por causa do cache do endpoint público.",
                 "summary": "Atualizar canal do site",
                 "tags": [
                     "Canal do Site"
@@ -3505,6 +3512,87 @@
                 "operationId": "websiteChannel.destroyLauncherImage",
                 "description": "Remove a imagem da bolha do canal e a apaga do armazenamento. O widget volta a desenhar a bolha padrão na cor do canal, com o ícone de balão. Retorna o canal já sem `launcher_image`.",
                 "summary": "Remover imagem da bolha do widget",
+                "tags": [
+                    "Canal do Site"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WebsiteChannelData"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/website-channel/logo/{id}": {
+            "post": {
+                "operationId": "websiteChannel.uploadLogo",
+                "description": "Envia (multipart) o logo da empresa, mostrado no cabeçalho do chat, ao lado do nome no teaser, como ícone da aba na página aberta pelo link e no aviso de retorno por push. Campo `logo`: PNG, JPG, JPEG ou WebP, até 200 KB. O widget desenha o logo inteiro dentro de um círculo branco, então envie a versão quadrada (o painel corta em 256×256). SVG não é aceito.\n\nO logo anterior do canal é apagado do armazenamento. Retorna o canal com a URL pública em `logo`, que passa a sair também no endpoint público de config — mudanças levam alguns minutos para refletir no site, por causa do cache dessa rota.",
+                "summary": "Definir logo do widget",
+                "tags": [
+                    "Canal do Site"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UploadWebsiteChannelLogoRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WebsiteChannelData"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "websiteChannel.destroyLogo",
+                "description": "Remove o logo do canal e o apaga do armazenamento. O widget volta a mostrar a inicial do nome do canal. Retorna o canal já sem `logo`.",
+                "summary": "Remover logo do widget",
                 "tags": [
                     "Canal do Site"
                 ],
@@ -3776,7 +3864,7 @@
         "/calls": {
             "get": {
                 "operationId": "call.index",
-                "description": "Retorna o histórico paginado de chamadas de voz.",
+                "description": "Retorna o histórico paginado de chamadas de voz. `rating` e `rating_scale` trazem a pesquisa pós-ligação: a nota e a escala em que a pergunta tocou (`1-5` ou `0-10`), sem conversão entre escalas. Os dois vêm `null` quando a pergunta não tocou; só `rating` vem `null` quando o cliente não deu nota.",
                 "summary": "Listar chamadas",
                 "tags": [
                     "Chamadas"
@@ -3848,6 +3936,20 @@
                         "description": "Somente chamadas com (ou sem) gravação.",
                         "schema": {
                             "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "rating",
+                        "in": "query",
+                        "description": "Faixa da nota, lida na escala de cada chamada: `satisfied` (4 e 5 ou 9 e 10), `neutral` (3 ou 7 e 8), `unsatisfied` (1 e 2 ou 0 a 6) e `unanswered` (a pergunta tocou e não houve nota).",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "satisfied",
+                                "neutral",
+                                "unsatisfied",
+                                "unanswered"
+                            ]
                         }
                     },
                     {
@@ -10124,7 +10226,7 @@
             },
             "put": {
                 "operationId": "reminders.update",
-                "description": "Atualiza o lembrete. Envie `resolution` junto de `completed_at` para registrar o que foi feito na tarefa; reabrir o lembrete (`completed_at: null`) limpa a resolução. `scheduled_message: null` desliga o envio da mensagem agendada.",
+                "description": "Atualiza o lembrete. Envie `resolution` junto de `completed_at` para registrar o que foi feito na tarefa; reabrir o lembrete (`completed_at: null`) limpa a resolução. `scheduled_message: null` desliga o envio da mensagem agendada. `note` (até 1.000 caracteres) grava a anotação do lembrete, que volta em `GET /reminders`; `note: null` apaga. A anotação só é gravada aqui: `POST /reminders` ignora o campo.",
                 "summary": "Atualizar lembrete",
                 "tags": [
                     "Lembretes"
@@ -12562,7 +12664,7 @@
         "/analytics/call/stats": {
             "get": {
                 "operationId": "analytics.call.stats",
-                "description": "Retorna os totais de chamadas do período: volume por direção, recebidas atendidas, perdidas e com recado, e a duração média (em segundos) das chamadas atendidas. Exige `start_period` e `end_period` (máximo de 90 dias).",
+                "description": "Retorna os totais de chamadas do período: volume por direção, recebidas atendidas, perdidas e com recado, e a duração média (em segundos) das chamadas atendidas. Traz também o resultado da pesquisa pós-ligação, com cada nota lida na escala da própria chamada (`1-5` ou `0-10`). Exige `start_period` e `end_period` (máximo de 90 dias).",
                 "summary": "Consultar resumo de chamadas",
                 "tags": [
                     "Métricas de chamadas"
@@ -12696,6 +12798,31 @@
                                         "average_duration": {
                                             "type": "integer",
                                             "description": "Duração média das atendidas, em segundos."
+                                        },
+                                        "csat": {
+                                            "type": [
+                                                "number",
+                                                "null"
+                                            ],
+                                            "description": "Percentual das respostas satisfeitas (4 e 5 na escala `1-5`, 9 e 10 na `0-10`); `null` sem resposta."
+                                        },
+                                        "nps": {
+                                            "type": [
+                                                "number",
+                                                "null"
+                                            ],
+                                            "description": "NPS das respostas na escala `0-10`: percentual de notas 9 e 10 menos o de notas 0 a 6; `null` sem resposta nessa escala."
+                                        },
+                                        "rating_responses": {
+                                            "type": "integer",
+                                            "description": "Chamadas com nota da pesquisa."
+                                        },
+                                        "rating_response_rate": {
+                                            "type": [
+                                                "number",
+                                                "null"
+                                            ],
+                                            "description": "Percentual das chamadas em que a pergunta tocou que têm nota; `null` quando a pergunta não tocou."
                                         }
                                     },
                                     "required": [
@@ -12705,7 +12832,11 @@
                                         "answered",
                                         "missed",
                                         "voicemail",
-                                        "average_duration"
+                                        "average_duration",
+                                        "csat",
+                                        "nps",
+                                        "rating_responses",
+                                        "rating_response_rate"
                                     ]
                                 }
                             }
@@ -12860,7 +12991,7 @@
         "/analytics/call/stats-by-user": {
             "get": {
                 "operationId": "analytics.call.stats-by-user",
-                "description": "Retorna, por atendente, as chamadas recebidas atendidas, as originadas, o tempo total em ligação e a duração média (em segundos). Exige `start_period` e `end_period` (máximo de 90 dias).",
+                "description": "Retorna, por atendente, as chamadas recebidas atendidas, as originadas, o tempo total em ligação e a duração média (em segundos). Traz também `csat` e `rating_responses` da pesquisa pós-ligação, que contam para o último atendente da chamada. Exige `start_period` e `end_period` (máximo de 90 dias).",
                 "summary": "Consultar chamadas por atendente",
                 "tags": [
                     "Métricas de chamadas"
@@ -12989,6 +13120,17 @@
                                             "average_duration": {
                                                 "type": "integer",
                                                 "description": "Duração média das atendidas, em segundos."
+                                            },
+                                            "csat": {
+                                                "type": [
+                                                    "number",
+                                                    "null"
+                                                ],
+                                                "description": "Percentual das respostas satisfeitas (4 e 5 na escala `1-5`, 9 e 10 na `0-10`); `null` sem resposta."
+                                            },
+                                            "rating_responses": {
+                                                "type": "integer",
+                                                "description": "Chamadas com nota da pesquisa."
                                             }
                                         },
                                         "required": [
@@ -12996,7 +13138,9 @@
                                             "answered",
                                             "originated",
                                             "total_duration",
-                                            "average_duration"
+                                            "average_duration",
+                                            "csat",
+                                            "rating_responses"
                                         ]
                                     }
                                 }
@@ -13009,7 +13153,7 @@
         "/analytics/call/stats-by-department": {
             "get": {
                 "operationId": "analytics.call.stats-by-department",
-                "description": "Retorna, por departamento, o total de chamadas, as recebidas atendidas e perdidas e a duração média (em segundos). Exige `start_period` e `end_period` (máximo de 90 dias).",
+                "description": "Retorna, por departamento, o total de chamadas, as recebidas atendidas e perdidas e a duração média (em segundos). Traz também `csat` e `rating_responses` da pesquisa pós-ligação, que contam para o departamento final da chamada. Exige `start_period` e `end_period` (máximo de 90 dias).",
                 "summary": "Consultar chamadas por departamento",
                 "tags": [
                     "Métricas de chamadas"
@@ -13137,6 +13281,17 @@
                                             "average_duration": {
                                                 "type": "integer",
                                                 "description": "Duração média das atendidas, em segundos."
+                                            },
+                                            "csat": {
+                                                "type": [
+                                                    "number",
+                                                    "null"
+                                                ],
+                                                "description": "Percentual das respostas satisfeitas (4 e 5 na escala `1-5`, 9 e 10 na `0-10`); `null` sem resposta."
+                                            },
+                                            "rating_responses": {
+                                                "type": "integer",
+                                                "description": "Chamadas com nota da pesquisa."
                                             }
                                         },
                                         "required": [
@@ -13144,7 +13299,9 @@
                                             "total",
                                             "answered",
                                             "missed",
-                                            "average_duration"
+                                            "average_duration",
+                                            "csat",
+                                            "rating_responses"
                                         ]
                                     }
                                 }
@@ -17626,7 +17783,7 @@
         },
         "/notifier/dispatch": {
             "post": {
-                "operationId": "domain.notifier.notifier.dispatch_153",
+                "operationId": "domain.notifier.notifier.dispatch_155",
                 "description": "Dispara o envio de um template WhatsApp para o cliente informado e registra o disparo. Aceita arquivo em `template_file` (upload) ou `template_file_url`. Templates com botão `ORDER_DETAILS` exigem o objeto `order_details` com `reference_id`, `value` em centavos (`8990`) ou em reais com vírgula ou ponto (`89,90`, `89.90` ou `R$ 89,90`), `product_name` e ao menos uma forma de pagamento: PIX (`type`, `code`, `merchant_name`, `key`; `key_type` opcional — `CNPJ`, `CPF`, `EVP`, `PHONE` ou `EMAIL`, padrão `CNPJ`) e/ou boleto (`digitable_line`, linha digitável com ou sem formatação). Com as duas, o WhatsApp mostra os botões de copiar o código Pix e o código do boleto. Sem o objeto a chamada responde 400. Se o notificador não for do motor interno e tiver tags de inclusão (`include_tag_ids` no `fetch_config`), o cliente sem nenhuma dessas tags não recebe e a chamada responde 422. Se tiver tags de exclusão (`exclude_tag_ids` no `fetch_config`), o cliente com uma dessas tags não recebe e a chamada responde 422. No notificador do `WHATSAPP_GO` não há template: a API envia o texto de `dispatch_config.message` trocando cada variável (`{{name}}`) pelo valor de `parameters_body`, na ordem em que as variáveis aparecem no texto ou pelo nome, com `parameters_body` como objeto. O arquivo vai como documento, com o texto na legenda. `order_details` é opcional: `code` (PIX copia e cola) e `digitable_line` vão em mensagens separadas, logo depois do aviso. Variável sem valor responde 400 e conexão do Go desconectada responde 403; nos dois casos a conversa não é aberta.",
                 "summary": "Disparar notificação",
                 "tags": [
@@ -17664,7 +17821,7 @@
         },
         "/notifier/dispatch/{notifierId}": {
             "post": {
-                "operationId": "domain.notifier.notifier.dispatch_154",
+                "operationId": "domain.notifier.notifier.dispatch_156",
                 "description": "Variante de `POST /notifier/dispatch` com o notificador identificado na URL.",
                 "summary": "Disparar notificação por id",
                 "tags": [
@@ -17690,6 +17847,54 @@
                         "multipart/form-data": {
                             "schema": {
                                 "$ref": "#/components/schemas/DispatchNotifierRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotifierChatData"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/notifier/dispatch-mk/{notifierId}": {
+            "post": {
+                "operationId": "notifier.dispatchMk",
+                "description": "Recebe o payload de encerramento de OS do MK Solutions e dispara o template do notificador. O token pode ir na URL, em `api_token`. Cada variável do template recebe o dado indicado no exemplo cadastrado nela: `name` (`razaoSocial`), `phone` (`telefone`), `os_id` (`osId`), `assunto` (`tipoOsDescricao`) ou `tecnico` (`usuarioEncerramento`). Exemplo fora dessa lista ou sem valor no payload responde 400 e a conversa não é aberta. No notificador do `WHATSAPP_GO`, os mesmos nomes preenchem as variáveis do texto de `dispatch_config.message` (`{{name}}`). Os outros campos do payload são ignorados.",
+                "summary": "Disparar notificação pelo MK Solutions",
+                "tags": [
+                    "Notificadores"
+                ],
+                "parameters": [
+                    {
+                        "name": "notifierId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DispatchMkNotifierRequest"
                             }
                         }
                     }
@@ -18183,7 +18388,7 @@
         "/call-numbers": {
             "get": {
                 "operationId": "call-numbers.index",
-                "description": "Retorna os números de voz vinculados às contas do tenant.",
+                "description": "Retorna os números de voz vinculados às contas do tenant. Cada número traz `rating_scale`, a escala da pesquisa de satisfação pós-ligação: `1-5` (padrão) ou `0-10`.",
                 "summary": "Listar números",
                 "tags": [
                     "Números de telefone"
@@ -18438,7 +18643,7 @@
         "/call-numbers/audio/{callNumberId}": {
             "get": {
                 "operationId": "callNumber.audio",
-                "description": "Retorna os clipes de áudio da URA (saudação, menu, voicemail, fechado, os avisos por departamento e as opções do menu) do número, com o texto editável, se está customizado, o status de geração e uma URL temporária de pré-escuta. Avisos (`type` = `notice`) trazem `department_id`, `active` e `end_call`. Opções do menu (`type` = `option`) trazem `menu_option_id`, o id da opção em `menu_options` do número. Números Twilio têm apenas o clipe `closed`, falado por síntese em tempo real (sem áudio gerado).",
+                "description": "Retorna os clipes de áudio da URA (saudação, menu, voicemail, fechado, pergunta da pesquisa de satisfação, mensagem final, os avisos por departamento e as opções do menu) do número, com o texto editável, se está customizado, o status de geração e uma URL temporária de pré-escuta. Avisos (`type` = `notice`) trazem `department_id`, `active` e `end_call`. Opções do menu (`type` = `option`) trazem `menu_option_id`, o id da opção em `menu_options` do número. A pergunta da pesquisa (`type` = `survey`) e a mensagem final (`type` = `farewell`) existem só em números `direct` e nascem desligadas (`active` = `false`). Números Twilio têm apenas o clipe `closed`, falado por síntese em tempo real (sem áudio gerado).",
                 "summary": "Listar áudios da URA",
                 "tags": [
                     "Números de telefone"
@@ -18474,7 +18679,7 @@
             },
             "put": {
                 "operationId": "callNumber.updateAudio",
-                "description": "Reescreve os textos da URA do número (`welcome`, `menu`, `voicemail`, `closed`), os avisos por departamento (`notices`: `department_id`, `text`, `active`, `end_call`) e as opções do menu (`options`: lista inteira, na ordem das teclas, com `id` UUID gerado pelo cliente, `name` — frase do menu — e `text` — o que a URA fala). O aviso toca logo após a escolha do departamento na URA direct; com `end_call` a ligação é encerrada com status `notice`, senão segue para o atendimento. As opções ocupam as teclas seguintes aos departamentos (até 9 teclas no total); a tecla toca o áudio da opção e encerra a ligação com status `notice`. Opção fora da lista enviada é removida; o menu automático é refeito. Os textos enviados são marcados como customizados e, em números direct, reenfileiram a geração do áudio pela síntese de voz. Retorna os clipes atualizados.",
+                "description": "Reescreve os textos da URA do número (`welcome`, `menu`, `voicemail`, `closed`, `survey`, `farewell`), os avisos por departamento (`notices`: `department_id`, `text`, `active`, `end_call`) e as opções do menu (`options`: lista inteira, na ordem das teclas, com `id` UUID gerado pelo cliente, `name` — frase do menu — e `text` — o que a URA fala). O aviso toca logo após a escolha do departamento na URA direct; com `end_call` a ligação é encerrada com status `notice`, senão segue para o atendimento. As opções ocupam as teclas seguintes aos departamentos (até 9 teclas no total); a tecla toca o áudio da opção e encerra a ligação com status `notice`. Opção fora da lista enviada é removida; o menu automático é refeito. Os textos enviados são marcados como customizados e, em números direct, reenfileiram a geração do áudio pela síntese de voz. `survey_active` e `farewell_active` ligam ou desligam a pergunta da pesquisa de satisfação e a mensagem final. `rating_scale` (`1-5` ou `0-10`) troca a escala da pesquisa: a pergunta não customizada passa a citar a escala nova e fica sem áudio (`pending`) até a voz nova ficar pronta; o texto customizado não muda. Com `rating_scale` e `survey` juntos, vale o texto enviado. Retorna os clipes atualizados.",
                 "summary": "Editar textos da URA",
                 "tags": [
                     "Números de telefone"
@@ -19444,7 +19649,7 @@
             },
             "put": {
                 "operationId": "users.update",
-                "description": "Atualiza os dados do usuário. `can_view_all_departments` (o gerente vê todos os departamentos no monitoramento e nos relatórios) só é gravado quando quem edita é admin ou support; o mesmo vale para `can_access_monitoring` (o atendente acessa o monitoramento) e para `sub_channel_ids` (os números de WhatsApp que o usuário pode usar para iniciar conversa; `null` ou lista vazia libera todos); para os demais papéis, os três campos são ignorados. Mudar o cargo (`role_id`) para admin, support ou bot só é aceito quando quem edita é admin, support ou bot; reenviar o cargo atual não conta como mudança. Fora disso, retorna `422`. `group_ids` substitui os grupos vinculados; omitido, os vínculos não mudam. Quando `categories` ou `group_ids` é enviado, as categorias dos grupos vinculados sempre entram na lista; sem `categories`, as atuais são mantidas. `category_weights` (lista de `{category_id, distribution_weight, is_backup}`, peso de 1 a 10) muda o peso e a reserva do usuário nas categorias enviadas e só vale junto com `categories` ou `group_ids`; a categoria sem peso na lista mantém o atual, e a que entra sem peso começa com 1. `is_backup` omitido mantém o atual, e a categoria que entra sem ele começa com `false`. O `distribution_weight` do usuário, se enviado, é ignorado. Mudar `status` para `deactivated` encerra as sessões do usuário, exceto quando ele mesmo se desativa. `pause_reason_id` é o motivo da pausa e vale junto com `status: paused`. Quando a empresa tem motivos de pausa e o usuário pausa a si mesmo, o motivo é obrigatório; o tempo por dia de cada motivo vale só para o atendente. Retorna `422` quando falta o motivo, quando o motivo não existe, quando o atendente já usou o tempo do motivo no dia, quando o motivo vem na pausa de outro usuário ou quando o usuário já está em pausa. A pausa feita por outro usuário fica sem motivo, e `status: paused` sem motivo para quem já está em pausa mantém a pausa.",
+                "description": "Atualiza os dados do usuário. `can_view_all_departments` (o gerente vê todos os departamentos no monitoramento e nos relatórios) só é gravado quando quem edita é admin ou support; o mesmo vale para `can_access_monitoring` (o atendente acessa o monitoramento), para `can_close_without_ai` (o atendente vê a opção de fechar a conversa sem passar pela IA de encerramento, mesmo quando a configuração `AI_CHAT_CLOSER` mostra a opção só para os outros perfis) e para `sub_channel_ids` (os números de WhatsApp que o usuário pode usar para iniciar conversa; `null` ou lista vazia libera todos); para os demais papéis, os quatro campos são ignorados. Mudar o cargo (`role_id`) para admin, support ou bot só é aceito quando quem edita é admin, support ou bot; reenviar o cargo atual não conta como mudança. Fora disso, retorna `422`. `group_ids` substitui os grupos vinculados; omitido, os vínculos não mudam. Quando `categories` ou `group_ids` é enviado, as categorias dos grupos vinculados sempre entram na lista; sem `categories`, as atuais são mantidas. `category_weights` (lista de `{category_id, distribution_weight, is_backup}`, peso de 1 a 10) muda o peso e a reserva do usuário nas categorias enviadas e só vale junto com `categories` ou `group_ids`; a categoria sem peso na lista mantém o atual, e a que entra sem peso começa com 1. `is_backup` omitido mantém o atual, e a categoria que entra sem ele começa com `false`. O `distribution_weight` do usuário, se enviado, é ignorado. Mudar `status` para `deactivated` encerra as sessões do usuário, exceto quando ele mesmo se desativa. `pause_reason_id` é o motivo da pausa e vale junto com `status: paused`. Quando a empresa tem motivos de pausa e o usuário pausa a si mesmo, o motivo é obrigatório; o tempo por dia de cada motivo vale só para o atendente. Retorna `422` quando falta o motivo, quando o motivo não existe, quando o atendente já usou o tempo do motivo no dia, quando o motivo vem na pausa de outro usuário ou quando o usuário já está em pausa. A pausa feita por outro usuário fica sem motivo, e `status: paused` sem motivo para quem já está em pausa mantém a pausa.",
                 "summary": "Atualizar usuário",
                 "tags": [
                     "Usuários"
@@ -22923,6 +23128,22 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "rating": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "rating_scale": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/CallRatingScaleEnum"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -22930,7 +23151,9 @@
                     "direction",
                     "status",
                     "has_recording",
-                    "created_at"
+                    "created_at",
+                    "rating",
+                    "rating_scale"
                 ],
                 "title": "CallData"
             },
@@ -23022,6 +23245,9 @@
                     "ring_all": {
                         "type": "boolean"
                     },
+                    "rating_scale": {
+                        "type": "string"
+                    },
                     "flow_sid": {
                         "type": "string"
                     },
@@ -23038,6 +23264,14 @@
                     "direct"
                 ],
                 "title": "CallProviderEnum"
+            },
+            "CallRatingScaleEnum": {
+                "type": "string",
+                "enum": [
+                    "1-5",
+                    "0-10"
+                ],
+                "title": "CallRatingScaleEnum"
             },
             "CallStatusEnum": {
                 "type": "string",
@@ -25948,6 +26182,42 @@
                 "type": "string",
                 "title": "DispatchFailureReasonEnum"
             },
+            "DispatchMkNotifierRequest": {
+                "type": "object",
+                "properties": {
+                    "telefone": {
+                        "type": "string"
+                    },
+                    "razaoSocial": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "osId": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "tipoOsDescricao": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "usuarioEncerramento": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "telefone"
+                ],
+                "title": "DispatchMkNotifierRequest"
+            },
             "DispatchNotifierRequest": {
                 "type": "object",
                 "properties": {
@@ -27535,7 +27805,8 @@
                         "type": "string",
                         "enum": [
                             "light",
-                            "dark"
+                            "dark",
+                            "auto"
                         ]
                     },
                     "message_preview": {
@@ -27722,6 +27993,12 @@
                             "null"
                         ]
                     },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "scheduled_message": {
                         "type": [
                             "array",
@@ -27773,6 +28050,9 @@
                         ]
                     },
                     "resolution": {
+                        "type": "string"
+                    },
+                    "note": {
                         "type": "string"
                     },
                     "user": {
@@ -27831,6 +28111,7 @@
                     "due_date",
                     "completed_at",
                     "resolution",
+                    "note",
                     "user",
                     "customer",
                     "chat_id",
@@ -29736,6 +30017,27 @@
                         "type": "string",
                         "maxLength": 1000
                     },
+                    "survey": {
+                        "type": "string",
+                        "maxLength": 1000
+                    },
+                    "farewell": {
+                        "type": "string",
+                        "maxLength": 1000
+                    },
+                    "survey_active": {
+                        "type": "boolean"
+                    },
+                    "farewell_active": {
+                        "type": "boolean"
+                    },
+                    "rating_scale": {
+                        "type": "string",
+                        "enum": [
+                            "1-5",
+                            "0-10"
+                        ]
+                    },
                     "notices": {
                         "type": "array",
                         "items": {
@@ -30678,6 +30980,13 @@
                             "null"
                         ]
                     },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 1000
+                    },
                     "user_id": {
                         "type": "string",
                         "format": "uuid"
@@ -30921,6 +31230,9 @@
                     "can_access_monitoring": {
                         "type": "boolean"
                     },
+                    "can_close_without_ai": {
+                        "type": "boolean"
+                    },
                     "sub_channel_ids": {
                         "type": [
                             "array",
@@ -31000,7 +31312,8 @@
                         "type": "string",
                         "enum": [
                             "light",
-                            "dark"
+                            "dark",
+                            "auto"
                         ]
                     },
                     "message_preview": {
@@ -31196,6 +31509,21 @@
                 ],
                 "title": "UploadWebsiteChannelLauncherImageRequest"
             },
+            "UploadWebsiteChannelLogoRequest": {
+                "type": "object",
+                "properties": {
+                    "logo": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "Maximum file size: 200 kilobytes."
+                    }
+                },
+                "required": [
+                    "logo"
+                ],
+                "title": "UploadWebsiteChannelLogoRequest"
+            },
             "UserData": {
                 "type": "object",
                 "properties": {
@@ -31387,6 +31715,9 @@
                     "can_access_monitoring": {
                         "type": "string"
                     },
+                    "can_close_without_ai": {
+                        "type": "string"
+                    },
                     "sub_channel_ids": {
                         "type": "string"
                     },
@@ -31421,6 +31752,7 @@
                     "can_access_ai_chats",
                     "can_view_all_departments",
                     "can_access_monitoring",
+                    "can_close_without_ai",
                     "sub_channel_ids",
                     "overtime_until"
                 ],
@@ -31584,6 +31916,9 @@
                         }
                     },
                     "launcher_image": {
+                        "type": "string"
+                    },
+                    "logo": {
                         "type": "string"
                     },
                     "mobile_app": {
