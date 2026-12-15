@@ -3,7 +3,7 @@
     "info": {
         "title": "Pipeelo",
         "version": "1.0.0",
-        "description": "<img src=\"./assets/logo.png\" alt=\"Pipeelo\" width=\"220\" />\n\nA API da Pipeelo permite integrar a plataforma de atendimento e comunicação multicanal ao seu sistema: gerencie conversas, envie mensagens, cadastre clientes, dispare campanhas e receba eventos em tempo real via webhooks e WebSocket.\n\n## Base URL\n\n| Ambiente | URL |\n|---|---|\n| Produção | `https://api.pipeelo.com/v1` |\n\nTodas as requisições devem usar HTTPS e enviar o cabeçalho `Accept: application/json`.\n\n## Conceitos\n\nOs nomes usados nesta documentação têm significado preciso na Pipeelo:\n\n| Conceito | O que é |\n|---|---|\n| **Conversa** | Sessão de atendimento com um cliente em um canal. Tem protocolo único e passa por estados: aberta, pendente, em fila, encerrada e arquivada. |\n| **Cliente** | Contato atendido pela sua operação, identificado principalmente pelo telefone. Organizável com etiquetas. |\n| **Mensagem** | Item dentro de uma conversa: texto, imagem, vídeo, áudio, documento ou nota interna (visível só para a equipe). |\n| **Canal** | Meio de comunicação da conversa: WhatsApp Official, Facebook Messenger, Instagram, voz ou canal in-app (chat dentro do seu próprio aplicativo). Um tenant pode ter várias contas conectadas por canal (subcanais). |\n| **Usuário** | Membro da sua equipe (atendente), com papel e categorias atribuídas. |\n| **Categoria** | Fila ou departamento de atendimento. Conversas são roteadas para categorias, que têm horários de atendimento próprios. |\n| **Template** | Modelo de mensagem aprovado pela Meta (HSM), obrigatório para iniciar conversas no WhatsApp fora da janela de 24 horas. |\n| **Campanha** | Envio em massa de uma mensagem para um conjunto de clientes. |\n| **Notificador** | Integração de envio transacional de templates, acionada pelo seu sistema (ex.: confirmação de pedido, lembrete de pagamento). |\n| **Mensagem rápida** | Resposta pronta reutilizável pelos atendentes durante o atendimento. |\n| **Mensagem automática** | Mensagem disparada automaticamente por eventos da conversa (ex.: fora do horário de atendimento). |\n| **Motivo de encerramento** | Classificação atribuída à conversa no momento do encerramento, usada em relatórios. |\n| **Lembrete** | Tarefa com data vinculada a um cliente e a um usuário. |\n| **Etiqueta** | Rótulo aplicado a clientes para organização e segmentação. |\n| **Webhook** | Notificação HTTP que a Pipeelo envia ao seu sistema quando eventos acontecem: `chat_started`, `chat_closed`, `chat_transferred`, `custom_event`, `lead_from_meta_ad`, `call_missed` e `whatsapp_payment_issue`. |\n| **WebSocket** | Canal de eventos em tempo real (protocolo Pusher) para atualizar interfaces: novas mensagens, conversas, status de entrega e presença da equipe. |\n\n## Autenticação\n\nA API usa tokens Bearer. Para obter um token:\n\n1. Autentique-se com `POST /auth/login` usando e-mail e senha — o token retornado expira em 30 dias.\n2. Para integrações de longa duração, gere um token permanente com `POST /permanent-token` (autenticado).\n\nEnvie o token em todas as requisições:\n\n```\nAuthorization: Bearer {seu-token}\n```\n\nEndpoints marcados como públicos (como o próprio login) não exigem token.\n\n## Canal In-App\n\nTransforme o seu próprio aplicativo em um canal de atendimento: o app fala direto com a Pipeelo — sem servidor intermediário — e a conversa passa pelo fluxo normal da sua operação, com IA, filas e atendentes.\n\n**Como integrar:**\n\n1. **Registre um canal** com `POST /app-channel` (autenticado). O `id` retornado é o identificador público do canal: ele vai dentro do app e não é segredo. O token da API **nunca** deve ir no app.\n2. **Identifique o usuário pelo `external_id`** — o id que ele já tem no seu sistema. No primeiro contato a Pipeelo cria o cliente automaticamente (envie `name`, `phone` e `email` opcionais para preencher o cadastro); nas próximas mensagens, o mesmo `external_id` é a mesma pessoa. Use um valor opaco (como um uuid), nunca sequencial.\n3. **Envie mensagens** com `POST /app-channel/message/{identifier}` (público, sem token): texto ou um arquivo por vez. Texto pode ir como `application/json`; arquivo exige `multipart/form-data`.\n4. **Receba as respostas em tempo real** conectando no websocket da Pipeelo (protocolo Pusher) — conexão, canais privados e o catálogo completo de eventos estão na seção **Tempo real (WebSocket)**:\n\n```js\nconst pusher = new Pusher('edf3e8e06df44054379686a760935487', {\n    wsHost: 'soketi.pipeelo.com',\n    wssPort: 443,\n    forceTLS: true,\n    enabledTransports: ['ws', 'wss'],\n    cluster: 'm1',\n});\n\npusher\n    .subscribe(`app-channel.${identifier}.${externalId}`)\n    .bind('app-channel.message', (mensagem) => {\n        // renderize a mensagem na conversa\n    });\n```\n\n5. **Carregue o histórico** com `GET /app-channel/history/{identifier}?external_id=...` ao abrir o app — a linha do tempo completa da conversa, paginada por cursor.\n\n**A conversa é contínua.** Para o usuário do app não existe atendimento \"aberto\" ou \"encerrado\": ele sempre envia pela mesma rota, sempre recebe no mesmo canal de socket e o histórico devolve a linha do tempo inteira. Internamente, cada atendimento abre e encerra conversas normais na sua operação — com protocolo, fila e relatórios — sem o usuário perceber.\n\n**Formato da mensagem** — o mesmo no socket, no histórico e no webhook:\n\n```json\n{\n    \"message_id\": \"uuid\",\n    \"chat_id\": \"uuid\",\n    \"external_id\": \"id do usuário no seu app\",\n    \"type\": \"text\",\n    \"text\": \"Olá!\",\n    \"media_url\": null,\n    \"from\": \"customer\",\n    \"created_at\": \"2026-07-06T20:11:42-03:00\"\n}\n```\n\n- `type`: `text`, `image`, `audio`, `video` ou `document`.\n- `from`: `customer` é o usuário do app; `company` é a resposta da IA ou de um atendente.\n- `media_url`: link temporário do arquivo, válido por 1 hora — se expirar, recarregue o histórico para receber um link novo.\n- O socket entrega os dois lados da conversa, incluindo o eco das mensagens do próprio app: deduplique pelo `message_id`, que também é retornado no envio, e ordene pela `created_at`.\n\n**Arquivos.** Imagem JPEG/PNG até 50 MB; áudio (AAC, MP3, MP4, OGG, WAV, WebM e outros) até 30 MB; vídeo MP4/3GP até 100 MB; documento (PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP e outros) até 50 MB. Os formatos aceitos estão detalhados no endpoint de envio.\n\n**Reconexão.** O socket não reenvia mensagens perdidas: ao abrir o app ou reconectar depois de um período offline, recarregue o histórico e siga acompanhando pelo socket a partir dali.\n\n**Backend opcional (webhook).** Configure `webhook_url` no canal e a Pipeelo envia um POST ao seu servidor com cada mensagem da conversa, dos dois lados, no mesmo formato acima. Serve para disparar push notification quando o app está fechado e para espelhar a conversa no seu sistema. Sem webhook, o usuário vê as respostas ao reabrir o app, pelo histórico. Do lado do seu servidor: responda 2xx rápido e processe depois — sem resposta em 10 segundos, ou com status de erro, a Pipeelo tenta de novo até 3 vezes. A entrega é pelo menos uma vez e sem garantia de ordem: deduplique pelo `message_id` e ordene pela `created_at`.\n\n**Limites.** Os endpoints públicos aceitam até 30 requisições por minuto por usuário (`identifier` + `external_id`) e 120 por minuto por IP. Acima disso a resposta é `429` — aguarde e tente novamente.\n\n## Paginação\n\nEndpoints de listagem retornam resultados paginados no formato padrão do Laravel:\n\n```json\n{\n  \"current_page\": 1,\n  \"data\": [],\n  \"per_page\": 15,\n  \"total\": 42,\n  \"last_page\": 3\n}\n```\n\nControle a paginação com os parâmetros de query `page` e `per_page`.\n\n## Erros\n\nA API usa códigos HTTP convencionais:\n\n| Código | Significado |\n|---|---|\n| `401` | Token ausente, inválido ou expirado |\n| `403` | Sem permissão para o recurso |\n| `404` | Recurso não encontrado |\n| `422` | Erro de validação — o corpo traz `message` e `errors` por campo |\n| `429` | Limite de requisições excedido |\n\nExemplo de erro de validação:\n\n```json\n{\n  \"message\": \"O nome é obrigatório.\",\n  \"errors\": {\n    \"name\": [\"O nome é obrigatório.\"]\n  }\n}\n```\n\n## Limites de requisição\n\nAs requisições são limitadas por tenant. Ao exceder o limite, a API responde `429 Too Many Requests` — aguarde e tente novamente com backoff exponencial.\n\n\n## Tempo real (WebSocket)\n\nA Pipeelo publica eventos em tempo real por WebSocket, no protocolo Pusher. É o mesmo canal que o painel da Pipeelo usa para atualizar a tela: nova mensagem, conversa que entrou na fila, status de entrega, presença da equipe.\n\nEle complementa os webhooks — não substitui:\n\n| | Webhook | WebSocket |\n|---|---|---|\n| Para quê | Integrar sistemas (servidor a servidor) | Atualizar interfaces (painel, app, site) |\n| Entrega | Pelo menos uma vez, com retentativa | Melhor esforço: quem não está conectado não recebe, e nada é reenviado |\n| Eventos | `chat_started`, `chat_closed`, `chat_transferred`, `custom_event`, `lead_from_meta_ad` | Todos os eventos desta seção |\n\nOs identificadores usados nos nomes dos canais vêm da própria API: `GET /auth/me` devolve o `id` do usuário e o `tenant_id`; `GET /chats` devolve os ids das conversas; `POST /app-channel` e `POST /website-channel` devolvem o `identifier` dos canais públicos.\n\n### Conexão\n\n| | |\n|---|---|\n| Host | `soketi.pipeelo.com` |\n| Porta | `443` (TLS obrigatório) |\n| Chave do app | `edf3e8e06df44054379686a760935487` |\n| Protocolo | Pusher — qualquer cliente compatível serve (`pusher-js`, `pusher-websocket-java`, `pusher-websocket-swift`, etc.) |\n\nA chave do app é pública: ela identifica a aplicação, não autentica ninguém. Quem autentica é o token Bearer, usado só na assinatura de canais privados.\n\n```js\nimport Pusher from 'pusher-js';\n\nconst pusher = new Pusher('edf3e8e06df44054379686a760935487', {\n    wsHost: 'soketi.pipeelo.com',\n    wssPort: 443,\n    forceTLS: true,\n    enabledTransports: ['ws', 'wss'],\n    disableStats: true,\n    cluster: 'm1',\n    authEndpoint: 'https://api.pipeelo.com/broadcasting/auth',\n    auth: {\n        headers: {\n            Authorization: 'Bearer {seu-token}',\n            Accept: 'application/json',\n        },\n    },\n});\n\npusher.connection.bind('state_change', ({ previous, current }) => {\n    // 'connecting' | 'connected' | 'unavailable' | 'failed' | 'disconnected'\n});\n\npusher\n    .subscribe(`private-chats.${tenantId}`)\n    .bind('chats-received', (chat) => {\n        // atualize a lista de conversas\n    });\n```\n\n- `cluster` é exigido pela biblioteca e ignorado pelo servidor — qualquer valor funciona.\n- Mantenha **uma conexão por cliente** e assine só os canais que a tela em uso precisa; chame `unsubscribe` ao sair dela.\n- Os canais públicos (`app-channel.*` e `website-channel.*`) não exigem `authEndpoint` nem token.\n\n### Autenticação de canais privados\n\nAo assinar um canal `private-*`, o cliente Pusher chama automaticamente:\n\n```\nPOST https://api.pipeelo.com/broadcasting/auth\nAuthorization: Bearer {seu-token}\nAccept: application/json\n\nsocket_id=1234.5678&channel_name=private-chats.{tenant_id}\n```\n\nAtenção ao endereço: `/broadcasting/auth` fica na raiz da API, **sem** o prefixo `/v1`.\n\n| Resposta | Significado |\n|---|---|\n| `200` `{\"auth\": \"chave:assinatura\"}` | Assinatura liberada. |\n| `401` | Token ausente, inválido ou expirado — ou assinatura da conta bloqueada. |\n| `403` | O canal não pertence ao seu tenant (ou, em `private-user`, não é o seu usuário). |\n\nCada `subscribe` de canal privado gera uma chamada a esse endpoint, que conta no limite de requisições da API. Trate o evento `pusher:subscription_error` no cliente: sem isso, uma assinatura negada é silenciosa — a conexão continua aberta e nenhum evento chega.\n\n**Presença.** Assinar `private-user.{user_id}` marca esse usuário como **online** no painel (a equipe recebe `user-status-changed`); ao deixar o canal, ele volta a **offline** depois de cerca de 60 segundos. Integrações servidor a servidor que precisam desse canal devem usar um usuário dedicado, para não aparecer como um atendente disponível.\n\n### Canais\n\n| Canal | Quem pode assinar | Eventos |\n|---|---|---|\n| `private-chat.{chat_id}` | Qualquer usuário do tenant dono da conversa | `message-received`, `message-status-received`, `action-received` |\n| `private-chats.{tenant_id}` | Qualquer usuário do tenant | `chats-received`, `chats-actions-received`, `remove-chat` — todas as conversas do tenant |\n| `private-chats.{user_id}` | Qualquer usuário do mesmo tenant | Os mesmos eventos, só das conversas atribuídas a esse usuário, e `user-closed-today-changed` |\n| `private-tenant.{tenant_id}` | Qualquer usuário do tenant | `chat-counters-sync`, `chat-counters-changed`, `user-status-changed`, `whatsapp-cloud-connected` |\n| `private-user.{user_id}` | Somente o próprio usuário | `reminder-due`, `session.revoke` |\n| `app-channel.{identifier}.{external_id}` | Público — quem souber o nome | `app-channel.message` |\n| `website-channel.{identifier}.{external_id}` | Público — quem souber o nome | `website-channel.message`, `website-channel.chat-closed` |\n\nO painel da Pipeelo usa esses mesmos canais e pode receber neles eventos de uso interno que não estão nesta documentação. Ignore qualquer evento que você não reconheça.\n\n### Convenções dos payloads\n\n- **Chaves opcionais são omitidas**, não enviadas como `null`. Trate \"ausente\" e `null` da mesma forma.\n- **Enums**: `from` é `USER` (atendente ou IA) ou `CUSTOMER` (cliente); `resource_type` é `MESSAGE`, `EVENT` ou `ACTION`; o `type` da mensagem vem em minúsculas (`text`, `image`…); o `type` da ação vem em maiúsculas (`CHAT_CLOSED`…); o `status` do usuário vem em minúsculas (`active`, `offline`…).\n- **Datas** são ISO 8601, em dois formatos conforme o campo: `created_at` de mensagens vem com fuso (`2026-08-24T12:34:56-03:00`); `startedAt` e `due_date` vêm em UTC com microssegundos (`2026-08-24T15:34:56.000000Z`). Use um parser de ISO 8601 e não dependa do formato exato.\n- **Mídia** em `message-received`: o campo com o nome do tipo (`image`, `video`, `audio`, `voice`, `document`, `sticker`) traz o caminho do arquivo no armazenamento. Baixe com `GET /download/{path}` (autenticado). Nos canais públicos a mídia vem como `media_url`, um link temporário válido por 1 hora.\n- **Ids** são uuids em string.\n\n### Eventos da conversa — `private-chat.{chat_id}`\n\nCanal de uma conversa aberta na tela. Assine ao abrir a conversa e cancele ao sair.\n\n#### `message-received`\n\nUma mensagem entrou na conversa — do cliente, de um atendente, da IA ou de uma automação (templates, campanhas). Chega em todos os canais de atendimento.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `id` | string | Id da mensagem. |\n| `type` | string | `text`, `image`, `video`, `audio`, `voice`, `document`, `sticker`, `location`, `contacts`, `interactive`, `template`, `reaction`, `button`, `order_details`, `system`, `function`, `error`, `unknown`, `unsupported` ou `user_changed_number`. |\n| `from` | string | `CUSTOMER` (cliente) ou `USER` (atendente ou IA). |\n| `user` | objeto | `{\"name\": \"...\"}` — só quando `from` é `USER`. |\n| `created_at` | string | Data e hora da mensagem. |\n| `payload_id` | string | Id da mensagem no canal de origem (ex.: `wamid.…` no WhatsApp). |\n| `reply_to_id` | string | Mensagem respondida, quando é uma resposta: o `payload_id` dela nos canais com provedor (ex.: WhatsApp); no chat do site, o `id`. |\n| `resource_type` | string | Sempre `MESSAGE`. |\n| `hash_uuid` | string | Eco do `hash_uuid` enviado no `POST` da mensagem. Serve para reconhecer o próprio envio e trocar a mensagem otimista pela definitiva. |\n\nCampos adicionais conforme o `type`:\n\n| Tipo | Campos |\n|---|---|\n| `text` | `text`; `selected_value` (opção escolhida pelo cliente em resposta a uma mensagem interativa) |\n| `image`, `video`, `document`, `sticker` | Campo com o nome do tipo (caminho do arquivo); `text` (legenda); `filename`; `mime_type` |\n| `audio`, `voice` | Campo com o nome do tipo (caminho do arquivo); `transcribed_text`; `filename`; `mime_type` |\n| `template` | `template` (`header`, `body`, `footer`); `buttons` (lista) |\n| `contacts` | `contacts` (lista de contatos) ou `contact_name` e `contact_phone` |\n| `location` | `latitude`, `longitude` |\n| `reaction` | `emoji` |\n| `button` | `text` |\n| `order_details` | `text`, `product_name`, `code`, `value` |\n| `interactive` | `text`; `items` (lista de `{\"title\", \"value\", \"description\"}`); `selected_value` |\n| demais | Só os campos base |\n\n```json\n{\n    \"id\": \"9d3e6b0e-0c2a-4c1e-9f9a-1f2d3c4b5a6e\",\n    \"type\": \"text\",\n    \"from\": \"CUSTOMER\",\n    \"text\": \"Olá, quero saber sobre o meu pedido\",\n    \"payload_id\": \"wamid.HBgLNTU0Nzk5OTk5OTk5FQIAEhggQUJD\",\n    \"created_at\": \"2026-08-24T12:34:56-03:00\",\n    \"resource_type\": \"MESSAGE\"\n}\n```\n\n```json\n{\n    \"id\": \"2b7c1f7a-6d1e-4f7b-8d2a-5c6e7f8a9b0c\",\n    \"type\": \"image\",\n    \"from\": \"USER\",\n    \"user\": { \"name\": \"Maria\" },\n    \"image\": \"tenant/9a1b/chats/2b7c/foto_A1B2C3D4.jpg\",\n    \"text\": \"Segue o comprovante\",\n    \"filename\": \"foto.jpg\",\n    \"mime_type\": \"image/jpeg\",\n    \"created_at\": \"2026-08-24T12:35:10-03:00\",\n    \"resource_type\": \"MESSAGE\",\n    \"hash_uuid\": \"c0ffee00-1111-4222-8333-444455556666\"\n}\n```\n\n#### `message-status-received`\n\nO canal de origem informou o status de entrega de uma mensagem enviada pela sua operação.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `message_id` | string | Id da mensagem (o mesmo `id` de `message-received`). |\n| `status` | string | `sent`, `delivered`, `read`, `failed`, `deleted` ou `warning`. |\n| `failure_reason` | string | Só em `failed` do WhatsApp Official e WhatsApp Cloud, quando a Meta informa o motivo: código e motivo (ex.: `131049 - This message was not delivered to maintain healthy ecosystem engagement.`). |\n| `resource_type` | string | Sempre `EVENT`. |\n\nQuais status cada canal reporta: WhatsApp Official e WhatsApp Cloud — `sent`, `delivered`, `read`, `failed`; WhatsApp Go — `sent`, `failed`; Facebook Messenger — `delivered`, `read`; Instagram — `read`.\n\n```json\n{\n    \"message_id\": \"2b7c1f7a-6d1e-4f7b-8d2a-5c6e7f8a9b0c\",\n    \"status\": \"read\",\n    \"resource_type\": \"EVENT\"\n}\n```\n\n#### `action-received`\n\nUma ação foi registrada na conversa: início, encerramento, transferência, anotação interna, arquivamento. É o mesmo item que aparece na linha do tempo da conversa em `GET /chats/{chatId}`.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `id` | string | Id da ação. |\n| `type` | string | `CHAT_STARTED`, `WA_SESSION_STARTED`, `CHAT_CLOSED`, `SENT_TO_CATEGORY_QUEUE`, `SENT_TO_USER_INBOX`, `NOTE`, `CHAT_ARCHIVED` ou `CHAT_UNARCHIVED`. |\n| `description` | string | Texto pronto para exibição, no idioma da conta. |\n| `params` | objeto \\| null | Detalhes da ação: `name` (destino da transferência), `note` (texto da anotação), `by` (quem executou). Só as chaves que se aplicam. |\n| `resource_type` | string | Sempre `ACTION`. |\n\n```json\n{\n    \"id\": \"5f0e9d8c-7b6a-4f5e-9d3c-2b1a0f9e8d7c\",\n    \"type\": \"SENT_TO_USER_INBOX\",\n    \"description\": \"Chat transferido para João Silva por Maria\",\n    \"params\": { \"name\": \"João Silva\", \"by\": \"Maria\" },\n    \"resource_type\": \"ACTION\"\n}\n```\n\n### Eventos da lista de conversas — `private-chats.{tenant_id}` e `private-chats.{user_id}`\n\nMantêm a lista de conversas atualizada sem polling. O canal do tenant recebe todas as conversas; o canal do usuário recebe só as atribuídas a ele — por isso um evento de conversa com dono é publicado nos dois.\n\n#### `chats-received`\n\nA conversa entrou ou mudou na lista: mensagem nova (de qualquer um dos lados), transferência, distribuição automática, criação. Não é emitido para conversas já encerradas. Use o `id` para inserir ou atualizar a linha e reordene pela última mensagem.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `id` | string | Id da conversa. |\n| `user_id` | string \\| null | Atendente responsável; `null` quando está na fila ou com a IA sem dono. |\n| `message_channel` | string | `WHATSAPP_OFFICIAL`, `WHATSAPP_CLOUD`, `WHATSAPP_GO`, `FACEBOOK_MESSENGER`, `INSTAGRAM`, `TELEGRAM`, `APP`, `WEBSITE`, `SIMULATION`, `IMPORTED` ou `IMPORTED_HISTORY`. |\n| `sub_channel` | objeto \\| null | Conta do canal de origem: `id`, `name` e, quando existe, `phone`; os demais campos variam por canal. `null` no WhatsApp Cloud e no Instagram. |\n| `customer` | objeto | `id`, `name`, `phone`, `wa_profile_picture` (url ou `null`). |\n| `last_message` | objeto \\| null | `id`, `type`, `from`, `text` (quando houver) e `created_at` da última mensagem. Vem vazio quando a última mensagem é interna (não deve substituir a última mensagem conhecida). |\n| `startedAt` | string | Início da conversa. |\n| `category_id` | string \\| null | Categoria (fila) atual. |\n| `queued_at` | string \\| null | Momento em que a conversa entrou na fila; `null` fora da fila. |\n| `is_new_transfer` | boolean | `true` enquanto a conversa transferida ainda não recebeu resposta do novo atendente. |\n| `reason_chat` | lista \\| null | Motivos identificados pela IA para a conversa, como lista de textos. |\n| `is_archived` | boolean | Conversa arquivada. |\n\n```json\n{\n    \"id\": \"7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d\",\n    \"user_id\": \"1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b\",\n    \"message_channel\": \"WHATSAPP_OFFICIAL\",\n    \"sub_channel\": { \"id\": \"c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f\", \"name\": \"Comercial\", \"phone\": \"5511999999999\" },\n    \"customer\": {\n        \"id\": \"8b7a6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d\",\n        \"name\": \"Ana Souza\",\n        \"phone\": \"5511988887777\",\n        \"wa_profile_picture\": null\n    },\n    \"last_message\": {\n        \"id\": \"9d3e6b0e-0c2a-4c1e-9f9a-1f2d3c4b5a6e\",\n        \"type\": \"text\",\n        \"from\": \"CUSTOMER\",\n        \"text\": \"Olá, quero saber sobre o meu pedido\",\n        \"created_at\": \"2026-08-24T12:34:56-03:00\"\n    },\n    \"startedAt\": \"2026-08-24T15:30:00.000000Z\",\n    \"category_id\": \"d4c3b2a1-f0e9-4d8c-7b6a-5f4e3d2c1b0a\",\n    \"queued_at\": null,\n    \"is_new_transfer\": false,\n    \"reason_chat\": [\"Dúvida sobre pedido\"],\n    \"is_archived\": false\n}\n```\n\n#### `chats-actions-received`\n\nUma ação mudou o estado de uma conversa da lista. Decida o que fazer com a linha pelo `type`: `CHAT_CLOSED` sai da lista de abertas; `SENT_TO_CATEGORY_QUEUE` volta para a fila (perde o dono); `SENT_TO_USER_INBOX` ganhou um atendente; `CHAT_ARCHIVED` e `CHAT_UNARCHIVED` trocam de lista. Os demais tipos são informativos.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `chat_id` | string | Id da conversa. |\n| `type` | string | Os mesmos valores de `type` em `action-received`. |\n| `user_id` | string \\| null | Dono da conversa **depois** da ação. Nulo quando ela fica sem dono (em fila). |\n| `category_id` | string \\| null | Departamento da conversa **depois** da ação. Nulo quando ela não tem departamento. |\n\nEm `SENT_TO_CATEGORY_QUEUE` o evento ainda chega ao canal `private-chats.{user_id}` do dono anterior, para a lista dele soltar a conversa — mas `user_id` já vem nulo e `category_id` é o destino.\n\n```json\n{\n  \"chat_id\": \"7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d\",\n  \"type\": \"SENT_TO_CATEGORY_QUEUE\",\n  \"user_id\": null,\n  \"category_id\": \"1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f\"\n}\n```\n\n#### `remove-chat`\n\nA conversa deve sair da lista de quem está ouvindo: foi encerrada, transferida para outro atendente ou devolvida à IA.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `chat_id` | string | Id da conversa. |\n\n```json\n{ \"chat_id\": \"7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d\" }\n```\n\n#### `user-closed-today-changed`\n\nSó no canal `private-chats.{user_id}`. O total de conversas que esse usuário encerrou hoje mudou, inclusive quando a IA encerra a pedido dele. Chega alguns segundos depois e junta fechamentos seguidos num aviso só.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `user_id` | string | Id do usuário. |\n| `closed_today` | integer | Conversas encerradas hoje por ele, o mesmo `closed_today` de `GET /chats/counters/{user_id}`. |\n| `at` | string | Momento da contagem. Aplique só se for mais recente que o último valor conhecido (deste evento ou do `counted_at` do GET). |\n\n```json\n{\n    \"user_id\": \"1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b\",\n    \"closed_today\": 12,\n    \"at\": \"2026-08-24T12:40:00.123-03:00\"\n}\n```\n\n### Eventos do tenant — `private-tenant.{tenant_id}`\n\nUm canal por conta, para tudo que interessa à equipe inteira.\n\n#### `chat-counters-sync`\n\nOs contadores de conversas (abertas, na fila, por atendente) mudaram. O evento não traz números: recarregue `GET /chats/amount` e `GET /chats/counters/{user_id?}`, com um pequeno debounce — em picos ele chega várias vezes por segundo. Para a fila e as encerradas hoje, `chat-counters-changed` já traz os números.\n\n```json\n{}\n```\n\n#### `chat-counters-changed`\n\nOs números da fila e das conversas encerradas hoje, já contados. Sai depois de `chat-counters-sync`, alguns segundos depois e no máximo um a cada 5 segundos por conta.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `waiting_by_category` | objeto | Conversas esperando na fila por departamento: `{ \"<category_id>\": total }`. Departamento sem ninguém esperando não aparece. |\n| `waiting_total` | integer | Total esperando na fila da conta. |\n| `closed_today` | integer | Conversas encerradas hoje na conta. |\n| `at` | string | Momento da contagem. Aplique só se for mais recente que o último valor conhecido. |\n\nPara o \"na fila\" de um usuário ou de um gestor com visão restrita, some `waiting_by_category` dos ids em `queue_category_ids` de `GET /chats/counters/{user_id?}`. Quando `queue_category_ids` vem `null`, use `waiting_total`.\n\n```json\n{\n    \"waiting_by_category\": {\n        \"d4c3b2a1-f0e9-4d8c-7b6a-5f4e3d2c1b0a\": 3,\n        \"1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f\": 1\n    },\n    \"waiting_total\": 4,\n    \"closed_today\": 87,\n    \"at\": \"2026-08-24T12:40:00.123-03:00\"\n}\n```\n\n#### `user-status-changed`\n\nUm usuário da equipe mudou de status — manualmente ou por presença (conectou ou desconectou do WebSocket).\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `user_id` | string | Id do usuário. |\n| `status` | string | `active`, `active_all`, `paused`, `deactivated`, `on_vacation` ou `offline`. |\n| `pause_reason_id` | string | Id do motivo da pausa. Vem só na pausa com motivo. |\n| `auto_activate_at` | string | Hora em que a pausa volta sozinha para o Ativo. Vem só na pausa que volta sozinha. |\n| `at` | string | Momento da mudança. Eventos podem chegar fora de ordem: aplique só se `at` for mais recente que o último conhecido. |\n\n```json\n{\n    \"user_id\": \"1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b\",\n    \"status\": \"offline\",\n    \"at\": \"2026-08-24T12:40:00-03:00\"\n}\n```\n\n#### `whatsapp-cloud-connected`\n\nUm número terminou o cadastro no WhatsApp Cloud (o registro na Meta é assíncrono e pode levar alguns minutos depois do `POST /whatsapp-cloud`).\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `value` | objeto | O canal: `id`, `tenant_id`, `name`, `phone`, `waba_id`, `phone_number_id`, `category_id`, `assistant_id`, `is_default`, `status` (`active`, `pending` ou `action_required`). |\n| `message` | string | Texto pronto para exibição. |\n\n```json\n{\n    \"value\": {\n        \"id\": \"c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f\",\n        \"tenant_id\": \"a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d\",\n        \"name\": \"Suporte\",\n        \"phone\": \"5511999999999\",\n        \"waba_id\": \"102030405060708\",\n        \"phone_number_id\": \"111222333444555\",\n        \"is_default\": true,\n        \"status\": \"active\"\n    },\n    \"message\": \"Número conectado com sucesso ao WhatsApp Cloud.\"\n}\n```\n\n### Eventos do usuário — `private-user.{user_id}`\n\nCanal pessoal de quem está autenticado. Lembre-se do efeito de presença descrito em \"Autenticação de canais privados\".\n\n#### `reminder-due`\n\nUm lembrete do usuário venceu. Lembrete com mensagem agendada só gera este evento quando o envio falha.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `id` | string | Id do lembrete. |\n| `name` | string | Título. |\n| `description` | string \\| null | Descrição. |\n| `due_date` | string | Vencimento. |\n| `customer_id` | string \\| null | Cliente vinculado. |\n| `scheduled_message_failed` | boolean | `true` quando a mensagem agendada do lembrete não foi enviada. |\n\n```json\n{\n    \"id\": \"f1e2d3c4-b5a6-4978-8a9b-0c1d2e3f4a5b\",\n    \"name\": \"Retornar ligação\",\n    \"description\": \"Cliente pediu retorno sobre a proposta\",\n    \"due_date\": \"2026-08-24T18:00:00.000000Z\",\n    \"customer_id\": \"8b7a6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d\",\n    \"scheduled_message_failed\": false\n}\n```\n\n#### `session.revoke`\n\nA sessão deste token foi encerrada porque o usuário entrou em outro dispositivo ou navegador, porque o cadastro dele foi alterado, porque excedeu o tempo limite em pausa (`AUTO_LOGOUT_PAUSED_ATTENDANTS`), ou porque um gestor encerrou a sessão. Desconecte o socket e leve o usuário ao login.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `user_id` | string | Id do usuário. |\n| `message` | string | Texto pronto para exibição. |\n\n```json\n{\n    \"user_id\": \"1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b\",\n    \"message\": \"Essa sessão foi finalizada, pois, foi iniciado em outro dispositivo ou browser.\"\n}\n```\n\nO painel da Pipeelo também usa este canal para o chat interno da equipe (`internal-chat-message-notification`) — ignore esse evento.\n\n### Canais públicos — in-app e site\n\nCanais sem autenticação, para o app do seu cliente e para o widget do seu site. A proteção é o nome do canal: o `external_id` deve ser opaco (um uuid), nunca um dado que se possa adivinhar. O guia passo a passo está em \"Canal In-App\".\n\n#### `app-channel.message` e `website-channel.message`\n\nUma mensagem entrou na conversa do usuário do app (`app-channel.{identifier}.{external_id}`) ou do visitante do site (`website-channel.{identifier}.{external_id}`). O socket entrega os dois lados, inclusive o eco das mensagens enviadas pelo próprio app — deduplique pelo `message_id`, que também é devolvido no envio. O formato é o mesmo dos itens do histórico e do webhook do canal.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `message_id` | string | Id da mensagem. |\n| `chat_id` | string | Atendimento ao qual a mensagem pertence. |\n| `external_id` | string | Id do usuário no seu sistema. |\n| `type` | string | `text`, `image`, `audio`, `video`, `document` ou `interactive`. |\n| `text` | string \\| null | Texto da mensagem. |\n| `items` | lista \\| null | Opções de uma mensagem interativa: `{\"title\", \"value\", \"description\"}`. |\n| `selected_value` | string \\| null | Opção escolhida, quando a mensagem responde a uma interativa. |\n| `media_url` | string \\| null | Link temporário do arquivo, válido por 1 hora — se expirar, recarregue o histórico. |\n| `from` | string | `customer` (usuário do app ou visitante) ou `company` (IA ou atendente). |\n| `created_at` | string | Data e hora da mensagem. |\n| `reply_to` | objeto \\| null | Só no site: a mensagem respondida (em `reaction`, a reagida) — `{\"message_id\", \"from\", \"type\", \"text\"}`, com `text` limitado a 200 caracteres; `null` quando não há. |\n\n```json\n{\n    \"message_id\": \"9d3e6b0e-0c2a-4c1e-9f9a-1f2d3c4b5a6e\",\n    \"chat_id\": \"7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d\",\n    \"external_id\": \"b7e2a9c4-51d3-4f8e-9a6b-2c0d1e3f4a5b\",\n    \"type\": \"text\",\n    \"text\": \"Olá! Como posso ajudar?\",\n    \"items\": null,\n    \"selected_value\": null,\n    \"media_url\": null,\n    \"from\": \"company\",\n    \"created_at\": \"2026-08-24T12:34:56-03:00\"\n}\n```\n\n#### `website-channel.chat-closed`\n\nO atendimento do visitante foi encerrado — por um atendente, pela IA, por automação ou por inatividade. A partir daí ele vira histórico: a próxima mensagem abre um atendimento novo. É uma otimização de tempo real, não uma garantia: nem todo encerramento automático emite o evento. O estado oficial é o bloco `chats` de `GET /website-channel/history/{identifier}`.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `chat_id` | string | Atendimento encerrado. |\n| `ended_at` | string \\| null | Momento do encerramento. |\n| `protocol` | string \\| null | Número de protocolo do atendimento. |\n\n```json\n{ \"chat_id\": \"7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d\", \"ended_at\": \"2026-08-24T13:00:00-03:00\", \"protocol\": \"PIPE2608240012\" }\n```\n\n### Garantias e reconciliação\n\nO WebSocket é **melhor esforço**: os eventos são publicados no momento em que acontecem, sem fila, sem retentativa e sem reenvio para quem estava desconectado. A ordem entre canais diferentes não é garantida. A fonte de verdade é sempre a API REST — use o socket para reagir rápido, e a API para se certificar.\n\n**Ao abrir uma conversa.** Assine `private-chat.{chat_id}`, carregue `GET /chats/{chatId}` e, quando o cliente Pusher emitir `pusher:subscription_succeeded`, busque `GET /chats/messages/delta/{chatId}?since=...&since_id=...` com a última mensagem carregada — isso cobre a janela entre a leitura e a ativação do canal.\n\n**Ao reconectar.** Quando `state_change` voltar a `connected` depois de uma queda, recarregue a lista (`GET /chats`) e a conversa aberta; nos canais públicos, recarregue o histórico. Os eventos perdidos durante a queda não voltam.\n\n**Deduplicação.** Use o `id` (`message_id` nos canais públicos) como chave: o mesmo evento pode chegar mais de uma vez quando você assina o canal do tenant e o do usuário. Se você envia mensagens com `hash_uuid`, use-o para casar o `message-received` com a mensagem otimista já desenhada.\n\n**Contadores.** `chat-counters-changed` e `user-closed-today-changed` trazem números absolutos: troque o valor, não some. `chat-counters-sync` só avisa que algo mudou; para os outros contadores, refaça a consulta com debounce em vez de tentar manter os números por conta própria.\n\n**Eventos desconhecidos.** Novos eventos e novos campos podem aparecer a qualquer momento nos mesmos canais; ignore o que não reconhecer. Campos e eventos documentados não são removidos sem aviso.\n\n### Referência rápida\n\n| Evento | Canal | Quando dispara |\n|---|---|---|\n| `message-received` | `private-chat.{chat_id}` | Mensagem entrou na conversa (qualquer lado) |\n| `message-status-received` | `private-chat.{chat_id}` | Canal reportou entrega, leitura ou falha |\n| `action-received` | `private-chat.{chat_id}` | Ação registrada na conversa |\n| `chats-received` | `private-chats.{tenant_id}`, `private-chats.{user_id}` | Conversa entrou ou mudou na lista |\n| `chats-actions-received` | `private-chats.{tenant_id}`, `private-chats.{user_id}` | Ação mudou o estado de uma conversa da lista |\n| `remove-chat` | `private-chats.{tenant_id}`, `private-chats.{user_id}` | Conversa saiu da lista |\n| `user-closed-today-changed` | `private-chats.{user_id}` | Encerradas hoje pelo usuário mudou |\n| `chat-counters-sync` | `private-tenant.{tenant_id}` | Contadores mudaram |\n| `chat-counters-changed` | `private-tenant.{tenant_id}` | Números da fila e das encerradas hoje |\n| `user-status-changed` | `private-tenant.{tenant_id}` | Usuário mudou de status |\n| `whatsapp-cloud-connected` | `private-tenant.{tenant_id}` | Número ativado no WhatsApp Cloud |\n| `reminder-due` | `private-user.{user_id}` | Lembrete venceu |\n| `session.revoke` | `private-user.{user_id}` | Sessão encerrada (login em outro dispositivo, cadastro alterado, tempo limite em pausa ou logout forçado por gestor) |\n| `app-channel.message` | `app-channel.{identifier}.{external_id}` | Mensagem na conversa do usuário do app |\n| `website-channel.message` | `website-channel.{identifier}.{external_id}` | Mensagem na conversa do visitante |\n| `website-channel.chat-closed` | `website-channel.{identifier}.{external_id}` | Atendimento do visitante encerrado |\n"
+        "description": "<img src=\"./assets/logo.png\" alt=\"Pipeelo\" width=\"220\" />\n\nA API da Pipeelo permite integrar a plataforma de atendimento e comunicação multicanal ao seu sistema: gerencie conversas, envie mensagens, cadastre clientes, dispare campanhas e receba eventos em tempo real via webhooks e WebSocket.\n\n## Base URL\n\n| Ambiente | URL |\n|---|---|\n| Produção | `https://api.pipeelo.com/v1` |\n\nTodas as requisições devem usar HTTPS e enviar o cabeçalho `Accept: application/json`.\n\n## Conceitos\n\nOs nomes usados nesta documentação têm significado preciso na Pipeelo:\n\n| Conceito | O que é |\n|---|---|\n| **Conversa** | Sessão de atendimento com um cliente em um canal. Tem protocolo único e passa por estados: aberta, pendente, em fila, encerrada e arquivada. |\n| **Cliente** | Contato atendido pela sua operação, identificado principalmente pelo telefone. Organizável com etiquetas. |\n| **Mensagem** | Item dentro de uma conversa: texto, imagem, vídeo, áudio, documento ou nota interna (visível só para a equipe). |\n| **Canal** | Meio de comunicação da conversa: WhatsApp Official, Facebook Messenger, Instagram, voz ou canal in-app (chat dentro do seu próprio aplicativo). Um tenant pode ter várias contas conectadas por canal (subcanais). |\n| **Usuário** | Membro da sua equipe (atendente), com papel e categorias atribuídas. |\n| **Categoria** | Fila ou departamento de atendimento. Conversas são roteadas para categorias, que têm horários de atendimento próprios. |\n| **Template** | Modelo de mensagem aprovado pela Meta (HSM), obrigatório para iniciar conversas no WhatsApp fora da janela de 24 horas. |\n| **Campanha** | Envio em massa de uma mensagem para um conjunto de clientes. |\n| **Notificador** | Integração de envio transacional de templates, acionada pelo seu sistema (ex.: confirmação de pedido, lembrete de pagamento). |\n| **Mensagem rápida** | Resposta pronta reutilizável pelos atendentes durante o atendimento. |\n| **Mensagem automática** | Mensagem disparada automaticamente por eventos da conversa (ex.: fora do horário de atendimento). |\n| **Motivo de encerramento** | Classificação atribuída à conversa no momento do encerramento, usada em relatórios. |\n| **Lembrete** | Tarefa com data vinculada a um cliente e a um usuário. |\n| **Etiqueta** | Rótulo aplicado a clientes para organização e segmentação. |\n| **Webhook** | Notificação HTTP que a Pipeelo envia ao seu sistema quando eventos acontecem: `chat_started`, `chat_closed`, `chat_transferred`, `custom_event`, `lead_from_meta_ad`, `call_missed` e `whatsapp_payment_issue`. |\n| **WebSocket** | Canal de eventos em tempo real (protocolo Pusher) para atualizar interfaces: novas mensagens, conversas, status de entrega e presença da equipe. |\n\n## Autenticação\n\nA API usa tokens Bearer. Para obter um token:\n\n1. Autentique-se com `POST /auth/login` usando e-mail e senha — o token retornado expira em 30 dias.\n2. Para integrações de longa duração, gere um token permanente com `POST /permanent-token` (autenticado).\n\nEnvie o token em todas as requisições:\n\n```\nAuthorization: Bearer {seu-token}\n```\n\nEndpoints marcados como públicos (como o próprio login) não exigem token.\n\n## Canal In-App\n\nTransforme o seu próprio aplicativo em um canal de atendimento: o app fala direto com a Pipeelo — sem servidor intermediário — e a conversa passa pelo fluxo normal da sua operação, com IA, filas e atendentes.\n\n**Como integrar:**\n\n1. **Registre um canal** com `POST /app-channel` (autenticado). O `id` retornado é o identificador público do canal: ele vai dentro do app e não é segredo. O token da API **nunca** deve ir no app.\n2. **Identifique o usuário pelo `external_id`** — o id que ele já tem no seu sistema. No primeiro contato a Pipeelo cria o cliente automaticamente (envie `name`, `phone` e `email` opcionais para preencher o cadastro); nas próximas mensagens, o mesmo `external_id` é a mesma pessoa. Use um valor opaco (como um uuid), nunca sequencial.\n3. **Envie mensagens** com `POST /app-channel/message/{identifier}` (público, sem token): texto ou um arquivo por vez. Texto pode ir como `application/json`; arquivo exige `multipart/form-data`.\n4. **Receba as respostas em tempo real** conectando no websocket da Pipeelo (protocolo Pusher) — conexão, canais privados e o catálogo completo de eventos estão na seção **Tempo real (WebSocket)**:\n\n```js\nconst pusher = new Pusher('edf3e8e06df44054379686a760935487', {\n    wsHost: 'soketi.pipeelo.com',\n    wssPort: 443,\n    forceTLS: true,\n    enabledTransports: ['ws', 'wss'],\n    cluster: 'm1',\n});\n\npusher\n    .subscribe(`app-channel.${identifier}.${externalId}`)\n    .bind('app-channel.message', (mensagem) => {\n        // renderize a mensagem na conversa\n    });\n```\n\n5. **Carregue o histórico** com `GET /app-channel/history/{identifier}?external_id=...` ao abrir o app — a linha do tempo completa da conversa, paginada por cursor.\n\n**A conversa é contínua.** Para o usuário do app não existe atendimento \"aberto\" ou \"encerrado\": ele sempre envia pela mesma rota, sempre recebe no mesmo canal de socket e o histórico devolve a linha do tempo inteira. Internamente, cada atendimento abre e encerra conversas normais na sua operação — com protocolo, fila e relatórios — sem o usuário perceber.\n\n**Formato da mensagem** — o mesmo no socket, no histórico e no webhook:\n\n```json\n{\n    \"message_id\": \"uuid\",\n    \"chat_id\": \"uuid\",\n    \"external_id\": \"id do usuário no seu app\",\n    \"type\": \"text\",\n    \"text\": \"Olá!\",\n    \"media_url\": null,\n    \"from\": \"customer\",\n    \"created_at\": \"2026-07-06T20:11:42-03:00\"\n}\n```\n\n- `type`: `text`, `image`, `audio`, `video` ou `document`.\n- `from`: `customer` é o usuário do app; `company` é a resposta da IA ou de um atendente.\n- `media_url`: link temporário do arquivo, válido por 1 hora — se expirar, recarregue o histórico para receber um link novo.\n- O socket entrega os dois lados da conversa, incluindo o eco das mensagens do próprio app: deduplique pelo `message_id`, que também é retornado no envio, e ordene pela `created_at`.\n\n**Arquivos.** Imagem JPEG/PNG até 50 MB; áudio (AAC, MP3, MP4, OGG, WAV, WebM e outros) até 30 MB; vídeo MP4/3GP até 100 MB; documento (PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP e outros) até 50 MB. Os formatos aceitos estão detalhados no endpoint de envio.\n\n**Reconexão.** O socket não reenvia mensagens perdidas: ao abrir o app ou reconectar depois de um período offline, recarregue o histórico e siga acompanhando pelo socket a partir dali.\n\n**Backend opcional (webhook).** Configure `webhook_url` no canal e a Pipeelo envia um POST ao seu servidor com cada mensagem da conversa, dos dois lados, no mesmo formato acima. Serve para disparar push notification quando o app está fechado e para espelhar a conversa no seu sistema. Sem webhook, o usuário vê as respostas ao reabrir o app, pelo histórico. Do lado do seu servidor: responda 2xx rápido e processe depois — sem resposta em 10 segundos, ou com status de erro, a Pipeelo tenta de novo até 3 vezes. A entrega é pelo menos uma vez e sem garantia de ordem: deduplique pelo `message_id` e ordene pela `created_at`.\n\n**Limites.** Os endpoints públicos aceitam até 30 requisições por minuto por usuário (`identifier` + `external_id`) e 120 por minuto por IP. Acima disso a resposta é `429` — aguarde e tente novamente.\n\n## Paginação\n\nEndpoints de listagem retornam resultados paginados no formato padrão do Laravel:\n\n```json\n{\n  \"current_page\": 1,\n  \"data\": [],\n  \"per_page\": 15,\n  \"total\": 42,\n  \"last_page\": 3\n}\n```\n\nControle a paginação com os parâmetros de query `page` e `per_page`.\n\n## Erros\n\nA API usa códigos HTTP convencionais:\n\n| Código | Significado |\n|---|---|\n| `401` | Token ausente, inválido ou expirado |\n| `403` | Sem permissão para o recurso |\n| `404` | Recurso não encontrado |\n| `422` | Erro de validação — o corpo traz `message` e `errors` por campo |\n| `429` | Limite de requisições excedido |\n\nExemplo de erro de validação:\n\n```json\n{\n  \"message\": \"O nome é obrigatório.\",\n  \"errors\": {\n    \"name\": [\"O nome é obrigatório.\"]\n  }\n}\n```\n\n## Limites de requisição\n\nAs requisições são limitadas por tenant. Ao exceder o limite, a API responde `429 Too Many Requests` — aguarde e tente novamente com backoff exponencial.\n\n\n## Tempo real (WebSocket)\n\nA Pipeelo publica eventos em tempo real por WebSocket, no protocolo Pusher. É o mesmo canal que o painel da Pipeelo usa para atualizar a tela: nova mensagem, conversa que entrou na fila, status de entrega, presença da equipe.\n\nEle complementa os webhooks — não substitui:\n\n| | Webhook | WebSocket |\n|---|---|---|\n| Para quê | Integrar sistemas (servidor a servidor) | Atualizar interfaces (painel, app, site) |\n| Entrega | Pelo menos uma vez, com retentativa | Melhor esforço: quem não está conectado não recebe, e nada é reenviado |\n| Eventos | `chat_started`, `chat_closed`, `chat_transferred`, `custom_event`, `lead_from_meta_ad` | Todos os eventos desta seção |\n\nOs identificadores usados nos nomes dos canais vêm da própria API: `GET /auth/me` devolve o `id` do usuário e o `tenant_id`; `GET /chats` devolve os ids das conversas; `POST /app-channel` e `POST /website-channel` devolvem o `identifier` dos canais públicos.\n\n### Conexão\n\n| | |\n|---|---|\n| Host | `soketi.pipeelo.com` |\n| Porta | `443` (TLS obrigatório) |\n| Chave do app | `edf3e8e06df44054379686a760935487` |\n| Protocolo | Pusher — qualquer cliente compatível serve (`pusher-js`, `pusher-websocket-java`, `pusher-websocket-swift`, etc.) |\n\nA chave do app é pública: ela identifica a aplicação, não autentica ninguém. Quem autentica é o token Bearer, usado só na assinatura de canais privados.\n\n```js\nimport Pusher from 'pusher-js';\n\nconst pusher = new Pusher('edf3e8e06df44054379686a760935487', {\n    wsHost: 'soketi.pipeelo.com',\n    wssPort: 443,\n    forceTLS: true,\n    enabledTransports: ['ws', 'wss'],\n    disableStats: true,\n    cluster: 'm1',\n    authEndpoint: 'https://api.pipeelo.com/broadcasting/auth',\n    auth: {\n        headers: {\n            Authorization: 'Bearer {seu-token}',\n            Accept: 'application/json',\n        },\n    },\n});\n\npusher.connection.bind('state_change', ({ previous, current }) => {\n    // 'connecting' | 'connected' | 'unavailable' | 'failed' | 'disconnected'\n});\n\npusher\n    .subscribe(`private-chats.${tenantId}`)\n    .bind('chats-received', (chat) => {\n        // atualize a lista de conversas\n    });\n```\n\n- `cluster` é exigido pela biblioteca e ignorado pelo servidor — qualquer valor funciona.\n- Mantenha **uma conexão por cliente** e assine só os canais que a tela em uso precisa; chame `unsubscribe` ao sair dela.\n- Os canais públicos (`app-channel.*` e `website-channel.*`) não exigem `authEndpoint` nem token.\n\n### Autenticação de canais privados\n\nAo assinar um canal `private-*`, o cliente Pusher chama automaticamente:\n\n```\nPOST https://api.pipeelo.com/broadcasting/auth\nAuthorization: Bearer {seu-token}\nAccept: application/json\n\nsocket_id=1234.5678&channel_name=private-chats.{tenant_id}\n```\n\nAtenção ao endereço: `/broadcasting/auth` fica na raiz da API, **sem** o prefixo `/v1`.\n\n| Resposta | Significado |\n|---|---|\n| `200` `{\"auth\": \"chave:assinatura\"}` | Assinatura liberada. |\n| `401` | Token ausente, inválido ou expirado — ou assinatura da conta bloqueada. |\n| `403` | O canal não pertence ao seu tenant (ou, em `private-user`, não é o seu usuário). |\n\nCada `subscribe` de canal privado gera uma chamada a esse endpoint, que conta no limite de requisições da API. Trate o evento `pusher:subscription_error` no cliente: sem isso, uma assinatura negada é silenciosa — a conexão continua aberta e nenhum evento chega.\n\n**Presença.** Assinar `private-user.{user_id}` marca esse usuário como **online** no painel (a equipe recebe `user-status-changed`); ao deixar o canal, ele volta a **offline** depois de cerca de 60 segundos. Integrações servidor a servidor que precisam desse canal devem usar um usuário dedicado, para não aparecer como um atendente disponível.\n\n### Canais\n\n| Canal | Quem pode assinar | Eventos |\n|---|---|---|\n| `private-chat.{chat_id}` | Qualquer usuário do tenant dono da conversa | `message-received`, `message-status-received`, `action-received` |\n| `private-chats.{tenant_id}` | Qualquer usuário do tenant | `chats-received`, `chats-actions-received`, `remove-chat` — todas as conversas do tenant |\n| `private-chats.{user_id}` | Qualquer usuário do mesmo tenant | Os mesmos eventos, só das conversas atribuídas a esse usuário, e `user-closed-today-changed` |\n| `private-tenant.{tenant_id}` | Qualquer usuário do tenant | `chat-counters-sync`, `chat-counters-changed`, `user-status-changed`, `whatsapp-cloud-connected` |\n| `private-user.{user_id}` | Somente o próprio usuário | `reminder-due`, `session.revoke` |\n| `app-channel.{identifier}.{external_id}` | Público — quem souber o nome | `app-channel.message` |\n| `website-channel.{identifier}.{external_id}` | Público — quem souber o nome | `website-channel.message`, `website-channel.chat-closed` |\n\nO painel da Pipeelo usa esses mesmos canais e pode receber neles eventos de uso interno que não estão nesta documentação. Ignore qualquer evento que você não reconheça.\n\n### Convenções dos payloads\n\n- **Chaves opcionais são omitidas**, não enviadas como `null`. Trate \"ausente\" e `null` da mesma forma.\n- **Enums**: `from` é `USER` (atendente ou IA) ou `CUSTOMER` (cliente); `resource_type` é `MESSAGE`, `EVENT` ou `ACTION`; o `type` da mensagem vem em minúsculas (`text`, `image`…); o `type` da ação vem em maiúsculas (`CHAT_CLOSED`…); o `status` do usuário vem em minúsculas (`active`, `offline`…).\n- **Datas** são ISO 8601, em dois formatos conforme o campo: `created_at` de mensagens vem com fuso (`2026-08-24T12:34:56-03:00`); `startedAt` e `due_date` vêm em UTC com microssegundos (`2026-08-24T15:34:56.000000Z`). Use um parser de ISO 8601 e não dependa do formato exato.\n- **Mídia** em `message-received`: o campo com o nome do tipo (`image`, `video`, `audio`, `voice`, `document`, `sticker`) traz o caminho do arquivo no armazenamento. Baixe com `GET /download/{path}` (autenticado). Nos canais públicos a mídia vem como `media_url`, um link temporário válido por 1 hora.\n- **Ids** são uuids em string.\n\n### Eventos da conversa — `private-chat.{chat_id}`\n\nCanal de uma conversa aberta na tela. Assine ao abrir a conversa e cancele ao sair.\n\n#### `message-received`\n\nUma mensagem entrou na conversa — do cliente, de um atendente, da IA ou de uma automação (templates, campanhas). Chega em todos os canais de atendimento.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `id` | string | Id da mensagem. |\n| `type` | string | `text`, `image`, `video`, `audio`, `voice`, `document`, `sticker`, `location`, `contacts`, `interactive`, `template`, `reaction`, `button`, `order_details`, `system`, `function`, `error`, `unknown`, `unsupported` ou `user_changed_number`. |\n| `from` | string | `CUSTOMER` (cliente) ou `USER` (atendente ou IA). |\n| `user` | objeto | `{\"name\": \"...\"}` — só quando `from` é `USER`. |\n| `created_at` | string | Data e hora da mensagem. |\n| `payload_id` | string | Id da mensagem no canal de origem (ex.: `wamid.…` no WhatsApp). |\n| `reply_to_id` | string | Mensagem respondida, quando é uma resposta: o `payload_id` dela nos canais com provedor (ex.: WhatsApp); no chat do site, o `id`. |\n| `resource_type` | string | Sempre `MESSAGE`. |\n| `hash_uuid` | string | Eco do `hash_uuid` enviado no `POST` da mensagem. Serve para reconhecer o próprio envio e trocar a mensagem otimista pela definitiva. |\n\nCampos adicionais conforme o `type`:\n\n| Tipo | Campos |\n|---|---|\n| `text` | `text`; `selected_value` (opção escolhida pelo cliente em resposta a uma mensagem interativa) |\n| `image`, `video`, `document`, `sticker` | Campo com o nome do tipo (caminho do arquivo); `text` (legenda); `filename`; `mime_type` |\n| `audio`, `voice` | Campo com o nome do tipo (caminho do arquivo); `transcribed_text`; `filename`; `mime_type` |\n| `template` | `template` (`header`, `body`, `footer`); `buttons` (lista) |\n| `contacts` | `contacts` (lista de contatos) ou `contact_name` e `contact_phone` |\n| `location` | `latitude`, `longitude` |\n| `reaction` | `emoji` |\n| `button` | `text` |\n| `order_details` | `text`, `product_name`, `code`, `value` |\n| `interactive` | `text`; `items` (lista de `{\"title\", \"value\", \"description\"}`); `selected_value` |\n| demais | Só os campos base |\n\n```json\n{\n    \"id\": \"9d3e6b0e-0c2a-4c1e-9f9a-1f2d3c4b5a6e\",\n    \"type\": \"text\",\n    \"from\": \"CUSTOMER\",\n    \"text\": \"Olá, quero saber sobre o meu pedido\",\n    \"payload_id\": \"wamid.HBgLNTU0Nzk5OTk5OTk5FQIAEhggQUJD\",\n    \"created_at\": \"2026-08-24T12:34:56-03:00\",\n    \"resource_type\": \"MESSAGE\"\n}\n```\n\n```json\n{\n    \"id\": \"2b7c1f7a-6d1e-4f7b-8d2a-5c6e7f8a9b0c\",\n    \"type\": \"image\",\n    \"from\": \"USER\",\n    \"user\": { \"name\": \"Maria\" },\n    \"image\": \"tenant/9a1b/chats/2b7c/foto_A1B2C3D4.jpg\",\n    \"text\": \"Segue o comprovante\",\n    \"filename\": \"foto.jpg\",\n    \"mime_type\": \"image/jpeg\",\n    \"created_at\": \"2026-08-24T12:35:10-03:00\",\n    \"resource_type\": \"MESSAGE\",\n    \"hash_uuid\": \"c0ffee00-1111-4222-8333-444455556666\"\n}\n```\n\n#### `message-status-received`\n\nO canal de origem informou o status de entrega de uma mensagem enviada pela sua operação.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `message_id` | string | Id da mensagem (o mesmo `id` de `message-received`). |\n| `status` | string | `sent`, `delivered`, `read`, `failed`, `deleted` ou `warning`. |\n| `failure_reason` | string | Só em `failed` do WhatsApp Official e WhatsApp Cloud, quando a Meta informa o motivo: código e motivo (ex.: `131049 - This message was not delivered to maintain healthy ecosystem engagement.`). |\n| `resource_type` | string | Sempre `EVENT`. |\n\nQuais status cada canal reporta: WhatsApp Official e WhatsApp Cloud — `sent`, `delivered`, `read`, `failed`; WhatsApp Go — `sent`, `failed`; Facebook Messenger — `delivered`, `read`; Instagram — `read`.\n\n```json\n{\n    \"message_id\": \"2b7c1f7a-6d1e-4f7b-8d2a-5c6e7f8a9b0c\",\n    \"status\": \"read\",\n    \"resource_type\": \"EVENT\"\n}\n```\n\n#### `action-received`\n\nUma ação foi registrada na conversa: início, encerramento, transferência, anotação interna, arquivamento. É o mesmo item que aparece na linha do tempo da conversa em `GET /chats/{chatId}`.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `id` | string | Id da ação. |\n| `type` | string | `CHAT_STARTED`, `WA_SESSION_STARTED`, `CHAT_CLOSED`, `SENT_TO_CATEGORY_QUEUE`, `SENT_TO_USER_INBOX`, `NOTE`, `CHAT_ARCHIVED` ou `CHAT_UNARCHIVED`. |\n| `description` | string | Texto pronto para exibição, no idioma da conta. |\n| `params` | objeto \\| null | Detalhes da ação: `name` (destino da transferência), `note` (texto da anotação), `by` (quem executou). Só as chaves que se aplicam. |\n| `resource_type` | string | Sempre `ACTION`. |\n\n```json\n{\n    \"id\": \"5f0e9d8c-7b6a-4f5e-9d3c-2b1a0f9e8d7c\",\n    \"type\": \"SENT_TO_USER_INBOX\",\n    \"description\": \"Chat transferido para João Silva por Maria\",\n    \"params\": { \"name\": \"João Silva\", \"by\": \"Maria\" },\n    \"resource_type\": \"ACTION\"\n}\n```\n\n### Eventos da lista de conversas — `private-chats.{tenant_id}` e `private-chats.{user_id}`\n\nMantêm a lista de conversas atualizada sem polling. O canal do tenant recebe todas as conversas; o canal do usuário recebe só as atribuídas a ele — por isso um evento de conversa com dono é publicado nos dois.\n\n#### `chats-received`\n\nA conversa entrou ou mudou na lista: mensagem nova (de qualquer um dos lados), transferência, distribuição automática, criação. Não é emitido para conversas já encerradas. Use o `id` para inserir ou atualizar a linha e reordene pela última mensagem.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `id` | string | Id da conversa. |\n| `user_id` | string \\| null | Atendente responsável; `null` quando está na fila ou com a IA sem dono. |\n| `message_channel` | string | `WHATSAPP_OFFICIAL`, `WHATSAPP_CLOUD`, `WHATSAPP_GO`, `FACEBOOK_MESSENGER`, `INSTAGRAM`, `TELEGRAM`, `APP`, `WEBSITE`, `SIMULATION`, `IMPORTED` ou `IMPORTED_HISTORY`. |\n| `sub_channel` | objeto \\| null | Conta do canal de origem: `id`, `name` e, quando existe, `phone`; os demais campos variam por canal. No lugar de `name`, o Instagram traz `username` e o Google, `title`. Vazio quando a conversa não tem conta. |\n| `customer` | objeto | `id`, `name`, `phone`, `wa_profile_picture` (url ou `null`). |\n| `last_message` | objeto \\| null | `id`, `type`, `from`, `text` (quando houver) e `created_at` da última mensagem. Vem vazio quando a última mensagem é interna (não deve substituir a última mensagem conhecida). |\n| `startedAt` | string | Início da conversa. |\n| `category_id` | string \\| null | Categoria (fila) atual. |\n| `queued_at` | string \\| null | Momento em que a conversa entrou na fila; `null` fora da fila. |\n| `is_new_transfer` | boolean | `true` enquanto a conversa transferida ainda não recebeu resposta do novo atendente. |\n| `reason_chat` | lista \\| null | Motivos identificados pela IA para a conversa, como lista de textos. |\n| `is_archived` | boolean | Conversa arquivada. |\n\n```json\n{\n    \"id\": \"7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d\",\n    \"user_id\": \"1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b\",\n    \"message_channel\": \"WHATSAPP_OFFICIAL\",\n    \"sub_channel\": { \"id\": \"c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f\", \"name\": \"Comercial\", \"phone\": \"5511999999999\" },\n    \"customer\": {\n        \"id\": \"8b7a6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d\",\n        \"name\": \"Ana Souza\",\n        \"phone\": \"5511988887777\",\n        \"wa_profile_picture\": null\n    },\n    \"last_message\": {\n        \"id\": \"9d3e6b0e-0c2a-4c1e-9f9a-1f2d3c4b5a6e\",\n        \"type\": \"text\",\n        \"from\": \"CUSTOMER\",\n        \"text\": \"Olá, quero saber sobre o meu pedido\",\n        \"created_at\": \"2026-08-24T12:34:56-03:00\"\n    },\n    \"startedAt\": \"2026-08-24T15:30:00.000000Z\",\n    \"category_id\": \"d4c3b2a1-f0e9-4d8c-7b6a-5f4e3d2c1b0a\",\n    \"queued_at\": null,\n    \"is_new_transfer\": false,\n    \"reason_chat\": [\"Dúvida sobre pedido\"],\n    \"is_archived\": false\n}\n```\n\n#### `chats-actions-received`\n\nUma ação mudou o estado de uma conversa da lista. Decida o que fazer com a linha pelo `type`: `CHAT_CLOSED` sai da lista de abertas; `SENT_TO_CATEGORY_QUEUE` volta para a fila (perde o dono); `SENT_TO_USER_INBOX` ganhou um atendente; `CHAT_ARCHIVED` e `CHAT_UNARCHIVED` trocam de lista. Os demais tipos são informativos.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `chat_id` | string | Id da conversa. |\n| `type` | string | Os mesmos valores de `type` em `action-received`. |\n| `user_id` | string \\| null | Dono da conversa **depois** da ação. Nulo quando ela fica sem dono (em fila). |\n| `category_id` | string \\| null | Departamento da conversa **depois** da ação. Nulo quando ela não tem departamento. |\n\nEm `SENT_TO_CATEGORY_QUEUE` o evento ainda chega ao canal `private-chats.{user_id}` do dono anterior, para a lista dele soltar a conversa — mas `user_id` já vem nulo e `category_id` é o destino.\n\n```json\n{\n  \"chat_id\": \"7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d\",\n  \"type\": \"SENT_TO_CATEGORY_QUEUE\",\n  \"user_id\": null,\n  \"category_id\": \"1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f\"\n}\n```\n\n#### `remove-chat`\n\nA conversa deve sair da lista de quem está ouvindo: foi encerrada, transferida para outro atendente ou devolvida à IA.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `chat_id` | string | Id da conversa. |\n\n```json\n{ \"chat_id\": \"7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d\" }\n```\n\n#### `user-closed-today-changed`\n\nSó no canal `private-chats.{user_id}`. O total de conversas que esse usuário encerrou hoje mudou, inclusive quando a IA encerra a pedido dele. Chega alguns segundos depois e junta fechamentos seguidos num aviso só.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `user_id` | string | Id do usuário. |\n| `closed_today` | integer | Conversas encerradas hoje por ele, o mesmo `closed_today` de `GET /chats/counters/{user_id}`. |\n| `at` | string | Momento da contagem. Aplique só se for mais recente que o último valor conhecido (deste evento ou do `counted_at` do GET). |\n\n```json\n{\n    \"user_id\": \"1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b\",\n    \"closed_today\": 12,\n    \"at\": \"2026-08-24T12:40:00.123-03:00\"\n}\n```\n\n### Eventos do tenant — `private-tenant.{tenant_id}`\n\nUm canal por conta, para tudo que interessa à equipe inteira.\n\n#### `chat-counters-sync`\n\nOs contadores de conversas (abertas, na fila, por atendente) mudaram. O evento não traz números: recarregue `GET /chats/amount` e `GET /chats/counters/{user_id?}`, com um pequeno debounce — em picos ele chega várias vezes por segundo. Para a fila e as encerradas hoje, `chat-counters-changed` já traz os números.\n\n```json\n{}\n```\n\n#### `chat-counters-changed`\n\nOs números da fila e das conversas encerradas hoje, já contados. Sai depois de `chat-counters-sync`, alguns segundos depois e no máximo um a cada 5 segundos por conta.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `waiting_by_category` | objeto | Conversas esperando na fila por departamento: `{ \"<category_id>\": total }`. Departamento sem ninguém esperando não aparece. |\n| `waiting_total` | integer | Total esperando na fila da conta. |\n| `closed_today` | integer | Conversas encerradas hoje na conta. |\n| `at` | string | Momento da contagem. Aplique só se for mais recente que o último valor conhecido. |\n\nPara o \"na fila\" de um usuário ou de um gestor com visão restrita, some `waiting_by_category` dos ids em `queue_category_ids` de `GET /chats/counters/{user_id?}`. Quando `queue_category_ids` vem `null`, use `waiting_total`.\n\n```json\n{\n    \"waiting_by_category\": {\n        \"d4c3b2a1-f0e9-4d8c-7b6a-5f4e3d2c1b0a\": 3,\n        \"1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f\": 1\n    },\n    \"waiting_total\": 4,\n    \"closed_today\": 87,\n    \"at\": \"2026-08-24T12:40:00.123-03:00\"\n}\n```\n\n#### `user-status-changed`\n\nUm usuário da equipe mudou de status — manualmente ou por presença (conectou ou desconectou do WebSocket).\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `user_id` | string | Id do usuário. |\n| `status` | string | `active`, `active_all`, `paused`, `deactivated`, `on_vacation` ou `offline`. |\n| `pause_reason_id` | string | Id do motivo da pausa. Vem só na pausa com motivo. |\n| `auto_activate_at` | string | Hora em que a pausa volta sozinha para o Ativo. Vem só na pausa que volta sozinha. |\n| `at` | string | Momento da mudança. Eventos podem chegar fora de ordem: aplique só se `at` for mais recente que o último conhecido. |\n\n```json\n{\n    \"user_id\": \"1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b\",\n    \"status\": \"offline\",\n    \"at\": \"2026-08-24T12:40:00-03:00\"\n}\n```\n\n#### `whatsapp-cloud-connected`\n\nUm número terminou o cadastro no WhatsApp Cloud (o registro na Meta é assíncrono e pode levar alguns minutos depois do `POST /whatsapp-cloud`).\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `value` | objeto | O canal: `id`, `tenant_id`, `name`, `phone`, `waba_id`, `phone_number_id`, `category_id`, `assistant_id`, `is_default`, `status` (`active`, `pending` ou `action_required`). |\n| `message` | string | Texto pronto para exibição. |\n\n```json\n{\n    \"value\": {\n        \"id\": \"c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f\",\n        \"tenant_id\": \"a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d\",\n        \"name\": \"Suporte\",\n        \"phone\": \"5511999999999\",\n        \"waba_id\": \"102030405060708\",\n        \"phone_number_id\": \"111222333444555\",\n        \"is_default\": true,\n        \"status\": \"active\"\n    },\n    \"message\": \"Número conectado com sucesso ao WhatsApp Cloud.\"\n}\n```\n\n### Eventos do usuário — `private-user.{user_id}`\n\nCanal pessoal de quem está autenticado. Lembre-se do efeito de presença descrito em \"Autenticação de canais privados\".\n\n#### `reminder-due`\n\nUm lembrete do usuário venceu. Lembrete com mensagem agendada só gera este evento quando o envio falha.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `id` | string | Id do lembrete. |\n| `name` | string | Título. |\n| `description` | string \\| null | Descrição. |\n| `due_date` | string | Vencimento. |\n| `customer_id` | string \\| null | Cliente vinculado. |\n| `scheduled_message_failed` | boolean | `true` quando a mensagem agendada do lembrete não foi enviada. |\n\n```json\n{\n    \"id\": \"f1e2d3c4-b5a6-4978-8a9b-0c1d2e3f4a5b\",\n    \"name\": \"Retornar ligação\",\n    \"description\": \"Cliente pediu retorno sobre a proposta\",\n    \"due_date\": \"2026-08-24T18:00:00.000000Z\",\n    \"customer_id\": \"8b7a6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d\",\n    \"scheduled_message_failed\": false\n}\n```\n\n#### `session.revoke`\n\nA sessão deste token foi encerrada porque o usuário entrou em outro dispositivo ou navegador, porque o cadastro dele foi alterado, porque excedeu o tempo limite em pausa (`AUTO_LOGOUT_PAUSED_ATTENDANTS`), ou porque um gestor encerrou a sessão. Desconecte o socket e leve o usuário ao login.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `user_id` | string | Id do usuário. |\n| `message` | string | Texto pronto para exibição. |\n\n```json\n{\n    \"user_id\": \"1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b\",\n    \"message\": \"Essa sessão foi finalizada, pois, foi iniciado em outro dispositivo ou browser.\"\n}\n```\n\nO painel da Pipeelo também usa este canal para o chat interno da equipe (`internal-chat-message-notification`) — ignore esse evento.\n\n### Canais públicos — in-app e site\n\nCanais sem autenticação, para o app do seu cliente e para o widget do seu site. A proteção é o nome do canal: o `external_id` deve ser opaco (um uuid), nunca um dado que se possa adivinhar. O guia passo a passo está em \"Canal In-App\".\n\n#### `app-channel.message` e `website-channel.message`\n\nUma mensagem entrou na conversa do usuário do app (`app-channel.{identifier}.{external_id}`) ou do visitante do site (`website-channel.{identifier}.{external_id}`). O socket entrega os dois lados, inclusive o eco das mensagens enviadas pelo próprio app — deduplique pelo `message_id`, que também é devolvido no envio. O formato é o mesmo dos itens do histórico e do webhook do canal.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `message_id` | string | Id da mensagem. |\n| `chat_id` | string | Atendimento ao qual a mensagem pertence. |\n| `external_id` | string | Id do usuário no seu sistema. |\n| `type` | string | `text`, `image`, `audio`, `video`, `document` ou `interactive`. |\n| `text` | string \\| null | Texto da mensagem. |\n| `items` | lista \\| null | Opções de uma mensagem interativa: `{\"title\", \"value\", \"description\"}`. |\n| `selected_value` | string \\| null | Opção escolhida, quando a mensagem responde a uma interativa. |\n| `media_url` | string \\| null | Link temporário do arquivo, válido por 1 hora — se expirar, recarregue o histórico. |\n| `from` | string | `customer` (usuário do app ou visitante) ou `company` (IA ou atendente). |\n| `created_at` | string | Data e hora da mensagem. |\n| `reply_to` | objeto \\| null | Só no site: a mensagem respondida (em `reaction`, a reagida) — `{\"message_id\", \"from\", \"type\", \"text\"}`, com `text` limitado a 200 caracteres; `null` quando não há. |\n\n```json\n{\n    \"message_id\": \"9d3e6b0e-0c2a-4c1e-9f9a-1f2d3c4b5a6e\",\n    \"chat_id\": \"7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d\",\n    \"external_id\": \"b7e2a9c4-51d3-4f8e-9a6b-2c0d1e3f4a5b\",\n    \"type\": \"text\",\n    \"text\": \"Olá! Como posso ajudar?\",\n    \"items\": null,\n    \"selected_value\": null,\n    \"media_url\": null,\n    \"from\": \"company\",\n    \"created_at\": \"2026-08-24T12:34:56-03:00\"\n}\n```\n\n#### `website-channel.chat-closed`\n\nO atendimento do visitante foi encerrado — por um atendente, pela IA, por automação ou por inatividade. A partir daí ele vira histórico: a próxima mensagem abre um atendimento novo. É uma otimização de tempo real, não uma garantia: nem todo encerramento automático emite o evento. O estado oficial é o bloco `chats` de `GET /website-channel/history/{identifier}`.\n\n| Campo | Tipo | Descrição |\n|---|---|---|\n| `chat_id` | string | Atendimento encerrado. |\n| `ended_at` | string \\| null | Momento do encerramento. |\n| `protocol` | string \\| null | Número de protocolo do atendimento. |\n\n```json\n{ \"chat_id\": \"7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d\", \"ended_at\": \"2026-08-24T13:00:00-03:00\", \"protocol\": \"PIPE2608240012\" }\n```\n\n### Garantias e reconciliação\n\nO WebSocket é **melhor esforço**: os eventos são publicados no momento em que acontecem, sem fila, sem retentativa e sem reenvio para quem estava desconectado. A ordem entre canais diferentes não é garantida. A fonte de verdade é sempre a API REST — use o socket para reagir rápido, e a API para se certificar.\n\n**Ao abrir uma conversa.** Assine `private-chat.{chat_id}`, carregue `GET /chats/{chatId}` e, quando o cliente Pusher emitir `pusher:subscription_succeeded`, busque `GET /chats/messages/delta/{chatId}?since=...&since_id=...` com a última mensagem carregada — isso cobre a janela entre a leitura e a ativação do canal.\n\n**Ao reconectar.** Quando `state_change` voltar a `connected` depois de uma queda, recarregue a lista (`GET /chats`) e a conversa aberta; nos canais públicos, recarregue o histórico. Os eventos perdidos durante a queda não voltam.\n\n**Deduplicação.** Use o `id` (`message_id` nos canais públicos) como chave: o mesmo evento pode chegar mais de uma vez quando você assina o canal do tenant e o do usuário. Se você envia mensagens com `hash_uuid`, use-o para casar o `message-received` com a mensagem otimista já desenhada.\n\n**Contadores.** `chat-counters-changed` e `user-closed-today-changed` trazem números absolutos: troque o valor, não some. `chat-counters-sync` só avisa que algo mudou; para os outros contadores, refaça a consulta com debounce em vez de tentar manter os números por conta própria.\n\n**Eventos desconhecidos.** Novos eventos e novos campos podem aparecer a qualquer momento nos mesmos canais; ignore o que não reconhecer. Campos e eventos documentados não são removidos sem aviso.\n\n### Referência rápida\n\n| Evento | Canal | Quando dispara |\n|---|---|---|\n| `message-received` | `private-chat.{chat_id}` | Mensagem entrou na conversa (qualquer lado) |\n| `message-status-received` | `private-chat.{chat_id}` | Canal reportou entrega, leitura ou falha |\n| `action-received` | `private-chat.{chat_id}` | Ação registrada na conversa |\n| `chats-received` | `private-chats.{tenant_id}`, `private-chats.{user_id}` | Conversa entrou ou mudou na lista |\n| `chats-actions-received` | `private-chats.{tenant_id}`, `private-chats.{user_id}` | Ação mudou o estado de uma conversa da lista |\n| `remove-chat` | `private-chats.{tenant_id}`, `private-chats.{user_id}` | Conversa saiu da lista |\n| `user-closed-today-changed` | `private-chats.{user_id}` | Encerradas hoje pelo usuário mudou |\n| `chat-counters-sync` | `private-tenant.{tenant_id}` | Contadores mudaram |\n| `chat-counters-changed` | `private-tenant.{tenant_id}` | Números da fila e das encerradas hoje |\n| `user-status-changed` | `private-tenant.{tenant_id}` | Usuário mudou de status |\n| `whatsapp-cloud-connected` | `private-tenant.{tenant_id}` | Número ativado no WhatsApp Cloud |\n| `reminder-due` | `private-user.{user_id}` | Lembrete venceu |\n| `session.revoke` | `private-user.{user_id}` | Sessão encerrada (login em outro dispositivo, cadastro alterado, tempo limite em pausa ou logout forçado por gestor) |\n| `app-channel.message` | `app-channel.{identifier}.{external_id}` | Mensagem na conversa do usuário do app |\n| `website-channel.message` | `website-channel.{identifier}.{external_id}` | Mensagem na conversa do visitante |\n| `website-channel.chat-closed` | `website-channel.{identifier}.{external_id}` | Atendimento do visitante encerrado |\n"
     },
     "servers": [
         {
@@ -3872,7 +3872,7 @@
             },
             "post": {
                 "operationId": "categories.store",
-                "description": "Cria uma categoria (fila de atendimento). `reassign_after_minutes` liga a reatribuição automática do chat quando o atendente fica sem responder; `reassign_offline_after_minutes` substitui essa margem enquanto o atendente está offline — vazio usa a mesma margem nos dois casos; `reassign_paused_after_minutes` substitui essa margem enquanto o atendente está em pausa (ou caiu offline logo depois de pausar) e a pausa começou há menos minutos que esse valor — serve para dar mais tempo, então use um valor maior que `reassign_after_minutes`; vazio mantém o comportamento atual; `reassign_to_fallback` envia o chat para `fallback_category_id` em vez da própria fila e exige esse campo preenchido; `reassign_off_hours_category_id` define o departamento que recebe o chat quando a reatribuição acontece com a categoria fora do horário de atendimento ou em feriado (sem horário próprio, vale o do tenant), no lugar da própria fila ou de `fallback_category_id`; não tem efeito com `reassign_business_hours_only` ligado e, vazio, mantém o comportamento atual; `reassign_business_hours_only` restringe a reatribuição ao horário de atendimento da categoria; `reassign_offline_only` restringe a reatribuição a quando o atendente está offline e, ligado, a margem que vale é a de `reassign_offline_after_minutes`. Com a configuração `AUTO_PAUSE_IDLE_USERS` ligada, a pausa por Inatividade conta como offline nessas regras e não usa `reassign_paused_after_minutes`; e, quando o atendente fica offline ou inativo, as conversas abertas dele em que o cliente já escreveu, que tiveram mensagem nas últimas 24 horas e que ainda não contam margem (menos as arquivadas e as marcadas como respondidas) passam a contar a margem offline a partir desse momento — se ele volta antes, nada muda. `distribution_type` define a distribuição da fila: `least-busy` (padrão) envia ao atendente com mais vagas livres; `round-robin` reveza — recebe quem está há mais tempo sem receber conversa, e quem fica disponível (login, volta de pausa, entrada na categoria) entra no fim do rodízio; `manual` não entrega sozinho: a conversa espera até um atendente da categoria pegar, na tela de atendimento, a que espera há mais tempo, respeitando o limite de atendimentos simultâneos e `distribute_business_hours_only`; peso e `is_backup` não valem nele. `round_robin_keep_turn_on_pause` (só no `round-robin`) faz quem volta da pausa manter o lugar no rodízio — se a vez passou durante a pausa, recebe a próxima conversa; desligado (padrão), vai para o fim. O peso do atendente na categoria (`category_weights` em `POST /users` e `PUT /users/{user}`, 1 a 10) multiplica a fatia dele: no `round-robin` ele ocupa `peso` posições do rodízio; no `least-busy` cada conversa aberta conta 1/peso e os empates são sorteados na proporção do peso. O atendente com `is_backup` na categoria (no mesmo `category_weights`) é reserva: só recebe quando nenhum atendente da categoria sem `is_backup` pode receber — em pausa, de férias, no limite de atendimentos simultâneos ou offline quando a regra de online exige; sobrando só reservas, elas dividem as conversas pela mesma regra. `distribute_business_hours_only` restringe a distribuição automática da fila ao horário de atendimento da categoria (ou do tenant, quando a categoria não tem horário próprio); fechada ou em feriado, a categoria segura as conversas na própria fila — sem redirecionar para `fallback_category_id` — envia a mensagem automática de ausência ao cliente e não avisa posição na fila. `limit_customer_initiated_only` faz o limite de atendimentos simultâneos (da categoria, reduzido, do atendente ou o global) contar só as conversas iniciadas pelo cliente — primeira mensagem do cliente; desligado (padrão), conta todas as conversas abertas do atendente. `group_id` vincula a categoria a um grupo de departamento; envie `null` para desvincular. Os usuários vinculados ao grupo ganham a categoria.",
+                "description": "Cria uma categoria (fila de atendimento). `reassign_after_minutes` liga a reatribuição automática do chat quando o atendente fica sem responder; `reassign_offline_after_minutes` substitui essa margem enquanto o atendente está offline — vazio usa a mesma margem nos dois casos; `reassign_paused_after_minutes` substitui essa margem enquanto o atendente está em pausa (ou caiu offline logo depois de pausar) e a pausa começou há menos minutos que esse valor — serve para dar mais tempo, então use um valor maior que `reassign_after_minutes`; vazio mantém o comportamento atual; `reassign_to_fallback` envia o chat para `fallback_category_id` em vez da própria fila e exige esse campo preenchido; `reassign_off_hours_category_id` define o departamento que recebe o chat quando a reatribuição acontece com a categoria fora do horário de atendimento ou em feriado (sem horário próprio, vale o do tenant), no lugar da própria fila ou de `fallback_category_id`; não tem efeito com `reassign_business_hours_only` ligado e, vazio, mantém o comportamento atual; `reassign_business_hours_only` restringe a reatribuição ao horário de atendimento da categoria; `reassign_offline_only` restringe a reatribuição a quando o atendente está offline e, ligado, a margem que vale é a de `reassign_offline_after_minutes`. Com a configuração `AUTO_PAUSE_IDLE_USERS` ligada, a pausa por Inatividade conta como offline nessas regras e não usa `reassign_paused_after_minutes`; e, quando o atendente fica offline ou inativo, as conversas abertas dele em que o cliente já escreveu, que tiveram mensagem nas últimas 24 horas e que ainda não contam margem (menos as arquivadas e as marcadas como respondidas) passam a contar a margem offline a partir desse momento — se ele volta antes, nada muda. `distribution_type` define a distribuição da fila: `least-busy` (padrão) envia ao atendente com menos conversas abertas, e o limite de atendimentos simultâneos só define quando ele para de receber; `round-robin` reveza — recebe quem está há mais tempo sem receber conversa, e quem fica disponível (login, volta de pausa, entrada na categoria) entra no fim do rodízio; `manual` não entrega sozinho: a conversa espera até um atendente da categoria pegar, na tela de atendimento, a que espera há mais tempo, respeitando o limite de atendimentos simultâneos e `distribute_business_hours_only`; peso e `is_backup` não valem nele. `round_robin_keep_turn_on_pause` (só no `round-robin`) faz quem volta da pausa manter o lugar no rodízio — se a vez passou durante a pausa, recebe a próxima conversa; desligado (padrão), vai para o fim. O peso do atendente na categoria (`category_weights` em `POST /users` e `PUT /users/{user}`, 1 a 10) multiplica a fatia dele: no `round-robin` ele ocupa `peso` posições do rodízio; no `least-busy` cada conversa aberta conta 1/peso e os empates são sorteados na proporção do peso. O atendente com `is_backup` na categoria (no mesmo `category_weights`) é reserva: só recebe quando nenhum atendente da categoria sem `is_backup` pode receber — em pausa, de férias, no limite de atendimentos simultâneos ou offline quando a regra de online exige; sobrando só reservas, elas dividem as conversas pela mesma regra. `distribute_business_hours_only` restringe a distribuição automática da fila ao horário de atendimento da categoria (ou do tenant, quando a categoria não tem horário próprio); fechada ou em feriado, a categoria segura as conversas na própria fila — sem redirecionar para `fallback_category_id` — envia a mensagem automática de ausência ao cliente e não avisa posição na fila. `limit_customer_initiated_only` faz o limite de atendimentos simultâneos (da categoria, reduzido, do atendente ou o global) contar só as conversas iniciadas pelo cliente — primeira mensagem do cliente; desligado (padrão), conta todas as conversas abertas do atendente. `group_id` vincula a categoria a um grupo de departamento; envie `null` para desvincular. Os usuários vinculados ao grupo ganham a categoria.",
                 "summary": "Criar categoria",
                 "tags": [
                     "Categorias"
@@ -3962,7 +3962,7 @@
             },
             "put": {
                 "operationId": "categories.update",
-                "description": "Atualiza a categoria; campos omitidos permanecem inalterados. Os campos `reassign_after_minutes`, `reassign_offline_after_minutes`, `reassign_paused_after_minutes`, `reassign_to_fallback`, `reassign_business_hours_only`, `reassign_offline_only` e `reassign_off_hours_category_id` controlam a reatribuição automática por falta de resposta do atendente. `distribution_type` define a distribuição da fila: `least-busy` (padrão) envia ao atendente com mais vagas livres; `round-robin` reveza — recebe quem está há mais tempo sem receber conversa, e quem fica disponível (login, volta de pausa, entrada na categoria) entra no fim do rodízio; `manual` não entrega sozinho: a conversa espera até um atendente da categoria pegar, na tela de atendimento, a que espera há mais tempo, respeitando o limite de atendimentos simultâneos e `distribute_business_hours_only`; peso e `is_backup` não valem nele. `round_robin_keep_turn_on_pause` (só no `round-robin`) faz quem volta da pausa manter o lugar no rodízio — se a vez passou durante a pausa, recebe a próxima conversa; desligado (padrão), vai para o fim. O peso do atendente na categoria (`category_weights` em `POST /users` e `PUT /users/{user}`, 1 a 10) multiplica a fatia dele: no `round-robin` ele ocupa `peso` posições do rodízio; no `least-busy` cada conversa aberta conta 1/peso e os empates são sorteados na proporção do peso. O atendente com `is_backup` na categoria (no mesmo `category_weights`) é reserva: só recebe quando nenhum atendente da categoria sem `is_backup` pode receber — em pausa, de férias, no limite de atendimentos simultâneos ou offline quando a regra de online exige; sobrando só reservas, elas dividem as conversas pela mesma regra. `distribute_business_hours_only` restringe a distribuição automática da fila ao horário de atendimento da categoria (ou do tenant, quando a categoria não tem horário próprio); fechada ou em feriado, a categoria segura as conversas na própria fila — sem redirecionar para `fallback_category_id` — envia a mensagem automática de ausência ao cliente e não avisa posição na fila. `limit_customer_initiated_only` faz o limite de atendimentos simultâneos (da categoria, reduzido, do atendente ou o global) contar só as conversas iniciadas pelo cliente — primeira mensagem do cliente; desligado (padrão), conta todas as conversas abertas do atendente. `group_id` vincula a categoria a um grupo de departamento; envie `null` para desvincular. Ao mudar o grupo, inclusive para `null`, a categoria sai dos usuários vinculados ao grupo anterior e entra para os vinculados ao novo. `user_weights` (lista de `{user_id, distribution_weight, is_backup}`, peso de 1 a 10) muda o peso e a reserva dos usuários enviados nesta categoria; vale só para quem já está vinculado a ela — não vincula nem desvincula ninguém —, quem fica fora da lista mantém o peso atual e `is_backup` omitido mantém o atual.",
+                "description": "Atualiza a categoria; campos omitidos permanecem inalterados. Os campos `reassign_after_minutes`, `reassign_offline_after_minutes`, `reassign_paused_after_minutes`, `reassign_to_fallback`, `reassign_business_hours_only`, `reassign_offline_only` e `reassign_off_hours_category_id` controlam a reatribuição automática por falta de resposta do atendente. `distribution_type` define a distribuição da fila: `least-busy` (padrão) envia ao atendente com menos conversas abertas, e o limite de atendimentos simultâneos só define quando ele para de receber; `round-robin` reveza — recebe quem está há mais tempo sem receber conversa, e quem fica disponível (login, volta de pausa, entrada na categoria) entra no fim do rodízio; `manual` não entrega sozinho: a conversa espera até um atendente da categoria pegar, na tela de atendimento, a que espera há mais tempo, respeitando o limite de atendimentos simultâneos e `distribute_business_hours_only`; peso e `is_backup` não valem nele. `round_robin_keep_turn_on_pause` (só no `round-robin`) faz quem volta da pausa manter o lugar no rodízio — se a vez passou durante a pausa, recebe a próxima conversa; desligado (padrão), vai para o fim. O peso do atendente na categoria (`category_weights` em `POST /users` e `PUT /users/{user}`, 1 a 10) multiplica a fatia dele: no `round-robin` ele ocupa `peso` posições do rodízio; no `least-busy` cada conversa aberta conta 1/peso e os empates são sorteados na proporção do peso. O atendente com `is_backup` na categoria (no mesmo `category_weights`) é reserva: só recebe quando nenhum atendente da categoria sem `is_backup` pode receber — em pausa, de férias, no limite de atendimentos simultâneos ou offline quando a regra de online exige; sobrando só reservas, elas dividem as conversas pela mesma regra. `distribute_business_hours_only` restringe a distribuição automática da fila ao horário de atendimento da categoria (ou do tenant, quando a categoria não tem horário próprio); fechada ou em feriado, a categoria segura as conversas na própria fila — sem redirecionar para `fallback_category_id` — envia a mensagem automática de ausência ao cliente e não avisa posição na fila. `limit_customer_initiated_only` faz o limite de atendimentos simultâneos (da categoria, reduzido, do atendente ou o global) contar só as conversas iniciadas pelo cliente — primeira mensagem do cliente; desligado (padrão), conta todas as conversas abertas do atendente. `group_id` vincula a categoria a um grupo de departamento; envie `null` para desvincular. Ao mudar o grupo, inclusive para `null`, a categoria sai dos usuários vinculados ao grupo anterior e entra para os vinculados ao novo. `user_weights` (lista de `{user_id, distribution_weight, is_backup}`, peso de 1 a 10) muda o peso e a reserva dos usuários enviados nesta categoria; vale só para quem já está vinculado a ela — não vincula nem desvincula ninguém —, quem fica fora da lista mantém o peso atual e `is_backup` omitido mantém o atual.",
                 "summary": "Atualizar categoria",
                 "tags": [
                     "Categorias"
@@ -5149,6 +5149,22 @@
                         }
                     },
                     {
+                        "name": "sub_channel_ids",
+                        "in": "query",
+                        "description": "Só as contas conectadas (subcanais) da lista, separadas por vírgula.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids",
+                        "in": "query",
+                        "description": "Todas as contas conectadas (subcanais), menos as da lista, separadas por vírgula. Mantém as conversas sem conta, como as importadas.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
                         "name": "user_id",
                         "in": "query",
                         "description": "Atendente responsável.",
@@ -5883,6 +5899,22 @@
                         "name": "sub_channel_id",
                         "in": "query",
                         "description": "Conta conectada (subcanal).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "sub_channel_ids",
+                        "in": "query",
+                        "description": "Só as contas conectadas (subcanais) da lista, separadas por vírgula.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids",
+                        "in": "query",
+                        "description": "Todas as contas conectadas (subcanais), menos as da lista, separadas por vírgula. Mantém as conversas sem conta, como as importadas.",
                         "schema": {
                             "type": "string"
                         }
@@ -6740,7 +6772,7 @@
         "/email": {
             "get": {
                 "operationId": "email.index",
-                "description": "Retorna as caixas de e-mail conectadas, ordenadas por nome, com o endereço de encaminhamento (`forward_address`). Para cada domínio ainda não verificado, consulta o SES uma vez: se a verificação passou, grava `domain_verified_at`; senão, devolve em `dkim_records` os 3 registros CNAME de DKIM a criar no DNS. Se o SES falhar para um domínio, as caixas dele voltam sem `dkim_records` e continuam pendentes. Domínios públicos (por exemplo `gmail.com` e `hotmail.com`) vêm com `is_public_domain` verdadeiro, não são verificados e não trazem `dkim_records`: o remetente das respostas é o do Pipeelo.",
+                "description": "Retorna as caixas de e-mail conectadas, ordenadas por nome, com o endereço de encaminhamento (`forward_address`). Para cada domínio ainda não verificado, consulta o SES uma vez: se a verificação passou, grava `domain_verified_at`; senão, devolve em `dkim_records` os 3 registros CNAME de DKIM a criar no DNS. Se o DKIM falhou no SES e os 3 CNAMEs já respondem no DNS, pede ao SES uma nova verificação. Se o SES falhar para um domínio, as caixas dele voltam sem `dkim_records` e continuam pendentes. Domínios públicos (por exemplo `gmail.com` e `hotmail.com`) não são verificados e não trazem `dkim_records`: o remetente das respostas é o do Pipeelo.",
                 "summary": "Listar caixas de e-mail",
                 "tags": [
                     "E-mail"
@@ -6766,7 +6798,7 @@
             },
             "post": {
                 "operationId": "email.store",
-                "description": "Conecta um e-mail de suporte (`name` é o nome que aparece no remetente). Gera o endereço de encaminhamento único (`forward_address`) para a regra de encaminhamento do cliente e pede ao SES a identidade do domínio do e-mail, devolvendo os 3 registros CNAME de DKIM em `dkim_records` enquanto o domínio não está verificado. Domínios públicos não chamam o SES. Domínio que já tem outra caixa neste workspace reaproveita a verificação: se já verificado, não consulta o SES; se pendente, só consulta. Domínio de entrada ou do remetente do Pipeelo retorna 422. E-mail já conectado retorna 409. Domínio que está em outro workspace, verificado ou não, inclusive em caixa apagada, retorna 409, exceto domínios públicos; também retorna 409 o domínio já verificado no SES que não pertence a este workspace. Caixa apagada antes no mesmo workspace é restaurada com o mesmo endereço de encaminhamento.",
+                "description": "Conecta um e-mail de suporte (`name` é o nome que aparece no remetente). Gera o endereço de encaminhamento único (`forward_address`) para a regra de encaminhamento do cliente e pede ao SES a identidade do domínio do e-mail, devolvendo os 3 registros CNAME de DKIM em `dkim_records` enquanto o domínio não está verificado. Domínios públicos não chamam o SES. Domínio que já tem outra caixa neste workspace reaproveita a verificação: se já verificado, não consulta o SES; se pendente, só consulta. Domínio de entrada ou do remetente do Pipeelo retorna 422. E-mail já conectado em qualquer workspace retorna 409. Domínio com caixa em outro workspace, verificado ou não, retorna 409; caixa apagada não prende o e-mail nem o domínio; também retorna 409 o domínio já verificado no SES que não pertence a este workspace. Caixa apagada antes no mesmo workspace é restaurada com o mesmo endereço de encaminhamento. Outra operação em andamento no mesmo domínio retorna 409.",
                 "summary": "Conectar caixa de e-mail",
                 "tags": [
                     "E-mail"
@@ -6848,8 +6880,8 @@
                 }
             },
             "delete": {
-                "operationId": "emailAccount.destroy",
-                "description": "Remove a caixa de e-mail (soft delete). Retorna 422 quando há atendimento aberto na caixa.",
+                "operationId": "email.destroy",
+                "description": "Remove a caixa de e-mail (soft delete). Ao remover a última caixa de um domínio próprio, apaga antes a identidade do domínio no SES; se o SES falhar, retorna 503 e a caixa continua. Outra operação em andamento no mesmo domínio retorna 409. Retorna 422 quando há atendimento aberto na caixa.",
                 "summary": "Remover caixa de e-mail",
                 "tags": [
                     "E-mail"
@@ -7297,7 +7329,7 @@
             },
             "post": {
                 "operationId": "chatExport.store",
-                "description": "Só registra o pedido. O arquivo é gerado de madrugada, a partir de 01:00, um pedido por vez, e aparece pronto em `GET /chat-exports`. O resultado é um ZIP com 1 CSV por dia do período, com as conversas inteiras. O período vai até 60 dias e termina no máximo ontem. Os filtros são os mesmos da tela Relatórios: `user_id` (conversas fechadas em que o usuário participou), `category_id` (conversas que passaram pelo departamento), `assistant_id`, `sub_channel_id` (conta conectada) e `bot_only` (só conversas sem humano, mesma regra do card Sem humano). Só é aceito 1 pedido aberto (aguardando ou gerando) por tenant; com outro aberto, retorna 422.",
+                "description": "Só registra o pedido. O arquivo é gerado de madrugada, a partir de 01:00, um pedido por vez, e aparece pronto em `GET /chat-exports`. O resultado é um ZIP com 1 CSV por dia do período, com as conversas inteiras. O período vai até 60 dias e termina no máximo ontem. Os filtros são os mesmos da tela Relatórios: `user_id` (conversas fechadas em que o usuário participou), `category_id` (conversas que passaram pelo departamento), `assistant_id`, `sub_channel_id` (conta conectada), `sub_channel_ids` (só as contas da lista), `exclude_sub_channel_ids` (todas, menos as da lista) e `bot_only` (só conversas sem humano, mesma regra do card Sem humano). Só é aceito 1 pedido aberto (aguardando ou gerando) por tenant; com outro aberto, retorna 422.",
                 "summary": "Pedir exportação de conversas",
                 "tags": [
                     "Exportações"
@@ -8500,6 +8532,87 @@
                 }
             }
         },
+        "/google-business/locations": {
+            "post": {
+                "operationId": "google-business.locations",
+                "description": "Primeiro passo da conexão. Troca o `code` do OAuth do Google (com o mesmo `redirect_uri` usado no login) pelo token, lista as contas e os locais que o usuário vê e devolve cada local com nome, endereço, se é verificado e se já está conectado em outro workspace. O `connect_token` vale por 10 minutos e é usado no `POST /google-business`.",
+                "summary": "Buscar locais da conta Google",
+                "tags": [
+                    "Google"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GetGoogleLocationsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "connect_token": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Nulo quando a conta não tem nenhum local."
+                                        },
+                                        "locations": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "location_id": {
+                                                        "type": "string"
+                                                    },
+                                                    "title": {
+                                                        "type": "string"
+                                                    },
+                                                    "address": {
+                                                        "type": "string"
+                                                    },
+                                                    "verified": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "in_other_workspace": {
+                                                        "type": "boolean"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "location_id",
+                                                    "title",
+                                                    "address",
+                                                    "verified",
+                                                    "in_other_workspace"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "connect_token",
+                                        "locations"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/google-business": {
             "get": {
                 "operationId": "google-business.index",
@@ -8640,87 +8753,6 @@
                 }
             }
         },
-        "/google-business/locations": {
-            "post": {
-                "operationId": "google-business.locations",
-                "description": "Primeiro passo da conexão. Troca o `code` do OAuth do Google (com o mesmo `redirect_uri` usado no login) pelo token, lista as contas e os locais que o usuário vê e devolve cada local com nome, endereço, se é verificado e se já está conectado em outro workspace. O `connect_token` vale por 10 minutos e é usado no `POST /google-business`.",
-                "summary": "Buscar locais da conta Google",
-                "tags": [
-                    "Google"
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/GetGoogleLocationsRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "connect_token": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ],
-                                            "description": "Nulo quando a conta não tem nenhum local."
-                                        },
-                                        "locations": {
-                                            "type": "array",
-                                            "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                    "location_id": {
-                                                        "type": "string"
-                                                    },
-                                                    "title": {
-                                                        "type": "string"
-                                                    },
-                                                    "address": {
-                                                        "type": "string"
-                                                    },
-                                                    "verified": {
-                                                        "type": "boolean"
-                                                    },
-                                                    "in_other_workspace": {
-                                                        "type": "boolean"
-                                                    }
-                                                },
-                                                "required": [
-                                                    "location_id",
-                                                    "title",
-                                                    "address",
-                                                    "verified",
-                                                    "in_other_workspace"
-                                                ]
-                                            }
-                                        }
-                                    },
-                                    "required": [
-                                        "connect_token",
-                                        "locations"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
         "/google-business/{id}": {
             "put": {
                 "operationId": "google-business.update",
@@ -8768,7 +8800,7 @@
                 }
             },
             "delete": {
-                "operationId": "googleBusiness.destroy",
+                "operationId": "google-business.destroy",
                 "description": "Remove o local. Recusa com 422 quando há atendimento aberto no local.",
                 "summary": "Remover local do Google",
                 "tags": [
@@ -8940,7 +8972,7 @@
             },
             "post": {
                 "operationId": "channel-groups.store",
-                "description": "Cria o grupo `name` no WhatsApp pelo subcanal `sub_channel_id` da Cloud (`WHATSAPP_CLOUD`) ou da 360dialog (`WHATSAPP_OFFICIAL`), informado em `message_channel`, com entrada pelo link sem aprovação. Os atendentes de `user_ids` (opcional) entram nele. O grupo volta na hora, sem `external_id`; quando a Meta confirma a criação, o `external_id` é preenchido, e quando avisa que a criação falhou, o grupo some. Só admin, suporte e bot; os demais recebem 403. Número sem direito a grupos na Meta retorna 422; subcanal desconectado, 400; falha na comunicação com a Meta, 502.",
+                "description": "Cria o grupo `name` no WhatsApp pelo subcanal `sub_channel_id` da Cloud (`WHATSAPP_CLOUD`) ou da 360dialog (`WHATSAPP_OFFICIAL`), informado em `message_channel`, com entrada pelo link sem aprovação. Os atendentes de `user_ids` (opcional) entram nele. O grupo volta na hora, sem `external_id`; quando a Meta confirma a criação, o `external_id` é preenchido, e quando avisa que a criação falhou, o grupo some. Só admin, suporte e bot; os demais recebem 403. Número sem direito a grupos na Meta retorna 422; subcanal desconectado, 400; falha na comunicação com a Meta, 503.",
                 "summary": "Criar grupo de canal",
                 "tags": [
                     "Grupos de canal"
@@ -9278,7 +9310,7 @@
         "/channel-groups/whatsapp-go/{subChannelId}": {
             "get": {
                 "operationId": "channel-groups.whatsapp-go.index",
-                "description": "Retorna os grupos em que o número do subcanal do WhatsApp Go é administrador, sem os que a empresa já escolheu. Só admin, suporte e bot; os demais recebem 403. Subcanal desconectado também retorna 403, e falha do WhatsApp Go retorna 502.",
+                "description": "Retorna os grupos em que o número do subcanal do WhatsApp Go é administrador, sem os que a empresa já escolheu. Só admin, suporte e bot; os demais recebem 403. Subcanal desconectado também retorna 403, e falha do WhatsApp Go retorna 503.",
                 "summary": "Listar grupos do WhatsApp Go",
                 "tags": [
                     "Grupos de canal"
@@ -9367,7 +9399,7 @@
         "/channel-groups/invite-link/{id}": {
             "get": {
                 "operationId": "channel-groups.invite-link.show",
-                "description": "Retorna o link de convite do grupo no WhatsApp. Só admin, suporte e bot; os demais recebem 403. No WhatsApp Go, subcanal desconectado também retorna 403, e a recusa do WhatsApp retorna 502, como no número que não é administrador do grupo. No oficial (Cloud e 360dialog), grupo ainda sendo criado retorna 409, e subcanal desconectado, 400.",
+                "description": "Retorna o link de convite do grupo no WhatsApp. Só admin, suporte e bot; os demais recebem 403. No WhatsApp Go, subcanal desconectado também retorna 403, e a recusa do WhatsApp retorna 503, como no número que não é administrador do grupo. No oficial (Cloud e 360dialog), grupo ainda sendo criado retorna 409, e subcanal desconectado, 400.",
                 "summary": "Consultar link de convite do grupo de canal",
                 "tags": [
                     "Grupos de canal"
@@ -9409,7 +9441,7 @@
             },
             "post": {
                 "operationId": "channel-groups.invite-link.reset",
-                "description": "Gera um link de convite novo para o grupo; o anterior para de funcionar. Só admin, suporte e bot; os demais recebem 403. No WhatsApp Go, subcanal desconectado também retorna 403, e a recusa do WhatsApp retorna 502, como no número que não é administrador do grupo. No oficial (Cloud e 360dialog), grupo ainda sendo criado retorna 409, e subcanal desconectado, 400.",
+                "description": "Gera um link de convite novo para o grupo; o anterior para de funcionar. Só admin, suporte e bot; os demais recebem 403. No WhatsApp Go, subcanal desconectado também retorna 403, e a recusa do WhatsApp retorna 503, como no número que não é administrador do grupo. No oficial (Cloud e 360dialog), grupo ainda sendo criado retorna 409, e subcanal desconectado, 400.",
                 "summary": "Trocar link de convite do grupo de canal",
                 "tags": [
                     "Grupos de canal"
@@ -9714,7 +9746,7 @@
             },
             "delete": {
                 "operationId": "channel-groups.destroy",
-                "description": "No oficial (Cloud e 360dialog), apaga o grupo no WhatsApp: todos saem, inclusive o número da empresa. No WhatsApp Go, o grupo continua no WhatsApp e volta para a lista de grupos do número; se era o último grupo escolhido do número, as mensagens de grupo dele param de chegar. Nos dois, o grupo sai da Pipeelo com as mensagens e os participantes. Só admin, suporte e bot; os demais recebem 403. No oficial, grupo ainda sendo criado retorna 409, e subcanal desconectado, 400. Falha na comunicação com a Meta ou com o WhatsApp Go retorna 502.",
+                "description": "No oficial (Cloud e 360dialog), apaga o grupo no WhatsApp: todos saem, inclusive o número da empresa. No WhatsApp Go, o grupo continua no WhatsApp e volta para a lista de grupos do número; se era o último grupo escolhido do número, as mensagens de grupo dele param de chegar. Nos dois, o grupo sai da Pipeelo com as mensagens e os participantes. Só admin, suporte e bot; os demais recebem 403. No oficial, grupo ainda sendo criado retorna 409, e subcanal desconectado, 400. Falha na comunicação com a Meta ou com o WhatsApp Go retorna 503.",
                 "summary": "Excluir grupo de canal",
                 "tags": [
                     "Grupos de canal"
@@ -13416,24 +13448,6 @@
                                         },
                                         "rating_responses": {
                                             "type": "integer",
-                                            "description": "Duração média das atendidas, em segundos."
-                                        },
-                                        "csat": {
-                                            "type": [
-                                                "number",
-                                                "null"
-                                            ],
-                                            "description": "Percentual das respostas satisfeitas (4 e 5 na escala `1-5`, 9 e 10 na `0-10`); `null` sem resposta."
-                                        },
-                                        "nps": {
-                                            "type": [
-                                                "number",
-                                                "null"
-                                            ],
-                                            "description": "NPS das respostas na escala `0-10`: percentual de notas 9 e 10 menos o de notas 0 a 6; `null` sem resposta nessa escala."
-                                        },
-                                        "rating_responses": {
-                                            "type": "integer",
                                             "description": "Chamadas com nota da pesquisa."
                                         },
                                         "rating_response_rate": {
@@ -14062,6 +14076,30 @@
                         }
                     },
                     {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
                         "name": "window",
                         "in": "query",
                         "schema": {
@@ -14142,7 +14180,7 @@
         "/analytics/chat/nps": {
             "get": {
                 "operationId": "analytics.chat.nps",
-                "description": "Retorna o NPS e o CSAT do período com totais de promotores, detratores e neutros. O CSAT é o percentual de notas 9 e 10. Com `user_id`, ficam de fora as notas que não contam para esse atendente (`PATCH /chats/rating-exclusion`). Com `export=xlsx`, baixa a planilha das conversas avaliadas que entram na conta, em ordem de início, com protocolo, data, cliente, telefone, documento, nota, grupo (detrator, neutro ou promotor), atendentes humanos, departamento e motivo de encerramento. Exige `start_period` e `end_period` (máximo de 90 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
+                "description": "Retorna o NPS e o CSAT do período com totais de promotores, detratores e neutros. O CSAT é o percentual de notas 9 e 10. Com `user_id`, ficam de fora as notas que não contam para esse atendente (`PATCH /chats/rating-exclusion`). Com `attended_by` (opcional), conta só as conversas em que um atendente humano enviou mensagem (`human`) ou só as demais (`ai`). Com `export=xlsx`, baixa a planilha das conversas avaliadas que entram na conta, em ordem de início, com protocolo, data, cliente, telefone, documento, nota, grupo (detrator, neutro ou promotor), atendentes humanos, departamento e motivo de encerramento. Exige `start_period` e `end_period` (máximo de 90 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar NPS e CSAT",
                 "tags": [
                     "Métricas de conversas"
@@ -14234,6 +14272,30 @@
                         }
                     },
                     {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
                         "name": "window",
                         "in": "query",
                         "schema": {
@@ -14286,6 +14348,21 @@
                             "enum": [
                                 "customer",
                                 "user",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "attended_by",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "ai",
+                                "human",
                                 null
                             ]
                         }
@@ -14428,6 +14505,30 @@
                                 "null"
                             ],
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
                         }
                     },
                     {
@@ -14652,6 +14753,30 @@
                         }
                     },
                     {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
                         "name": "window",
                         "in": "query",
                         "schema": {
@@ -14824,6 +14949,30 @@
                                 "null"
                             ],
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
                         }
                     },
                     {
@@ -15000,6 +15149,30 @@
                         }
                     },
                     {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
                         "name": "window",
                         "in": "query",
                         "schema": {
@@ -15170,6 +15343,30 @@
                                 "null"
                             ],
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
                         }
                     },
                     {
@@ -15345,6 +15542,30 @@
                         }
                     },
                     {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
                         "name": "window",
                         "in": "query",
                         "schema": {
@@ -15514,6 +15735,30 @@
                                 "null"
                             ],
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
                         }
                     },
                     {
@@ -15687,6 +15932,30 @@
                                 "null"
                             ],
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
                         }
                     },
                     {
@@ -15893,6 +16162,30 @@
                         }
                     },
                     {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
                         "name": "window",
                         "in": "query",
                         "schema": {
@@ -16084,6 +16377,30 @@
                                 "null"
                             ],
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
                         }
                     },
                     {
@@ -16286,6 +16603,30 @@
                         }
                     },
                     {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
                         "name": "window",
                         "in": "query",
                         "schema": {
@@ -16456,6 +16797,30 @@
                                 "null"
                             ],
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
                         }
                     },
                     {
@@ -17308,6 +17673,32 @@
                                 "null"
                             ],
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "description": "Só as contas conectadas (subcanais) da lista. Não combina com `initiated_by`.",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "description": "Todas as contas conectadas (subcanais), menos as da lista. Mantém as conversas sem conta, como as importadas. Não combina com `initiated_by`.",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
                         }
                     },
                     {
@@ -18410,7 +18801,7 @@
         },
         "/notifier/dispatch": {
             "post": {
-                "operationId": "domain.notifier.notifier.dispatch_157",
+                "operationId": "domain.notifier.notifier.dispatch_166",
                 "description": "Dispara o envio de um template WhatsApp para o cliente informado e registra o disparo. Aceita arquivo em `template_file` (upload) ou `template_file_url`. Templates com botão `ORDER_DETAILS` exigem o objeto `order_details` com `reference_id`, `value` em centavos (`8990`) ou em reais com vírgula ou ponto (`89,90`, `89.90` ou `R$ 89,90`), `product_name` e ao menos uma forma de pagamento: PIX (`type`, `code`, `merchant_name`, `key`; `key_type` opcional — `CNPJ`, `CPF`, `EVP`, `PHONE` ou `EMAIL`, padrão `CNPJ`) e/ou boleto (`digitable_line`, linha digitável com ou sem formatação). Com as duas, o WhatsApp mostra os botões de copiar o código Pix e o código do boleto. Os campos também podem vir fora do objeto, com ponto ou sublinhado no nome (`order_details.value`, `order_details_value`); se vierem também dentro do objeto, valem os de dentro. Sem o objeto a chamada responde 400. Se o notificador não for do motor interno e tiver tags de inclusão (`include_tag_ids` no `fetch_config`), o cliente sem nenhuma dessas tags não recebe e a chamada responde 422. Se tiver tags de exclusão (`exclude_tag_ids` no `fetch_config`), o cliente com uma dessas tags não recebe e a chamada responde 422. No notificador do `WHATSAPP_GO` não há template: a API envia o texto de `dispatch_config.message` trocando cada variável (`{{name}}`) pelo valor de `parameters_body`, na ordem em que as variáveis aparecem no texto ou pelo nome, com `parameters_body` como objeto. O arquivo vai como documento, com o texto na legenda. `order_details` é opcional: `code` (PIX copia e cola) e `digitable_line` vão em mensagens separadas, logo depois do aviso. Variável sem valor responde 400 e conexão do Go desconectada responde 403; nos dois casos a conversa não é aberta.",
                 "summary": "Disparar notificação",
                 "tags": [
@@ -18448,7 +18839,7 @@
         },
         "/notifier/dispatch/{notifierId}": {
             "post": {
-                "operationId": "domain.notifier.notifier.dispatch_158",
+                "operationId": "domain.notifier.notifier.dispatch_167",
                 "description": "Variante de `POST /notifier/dispatch` com o notificador identificado na URL.",
                 "summary": "Disparar notificação por id",
                 "tags": [
@@ -25256,6 +25647,26 @@
                         ],
                         "format": "uuid"
                     },
+                    "sub_channel_ids": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    "exclude_sub_channel_ids": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
                     "bot_only": {
                         "type": [
                             "boolean",
@@ -27111,9 +27522,6 @@
                         "items": {
                             "type": "string"
                         }
-                    },
-                    "is_public_domain": {
-                        "type": "boolean"
                     }
                 },
                 "title": "EmailAccountData"
