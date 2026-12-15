@@ -6690,6 +6690,143 @@
                 }
             }
         },
+        "/email": {
+            "get": {
+                "operationId": "email.index",
+                "description": "Retorna as caixas de e-mail conectadas, ordenadas por nome, com o endereço de encaminhamento (`forward_address`). Para cada domínio ainda não verificado, consulta o SES uma vez: se a verificação passou, grava `domain_verified_at`; senão, devolve em `dkim_records` os 3 registros CNAME de DKIM a criar no DNS. Se o SES falhar para um domínio, as caixas dele voltam sem `dkim_records` e continuam pendentes. Domínios públicos (por exemplo `gmail.com` e `hotmail.com`) vêm com `is_public_domain` verdadeiro, não são verificados e não trazem `dkim_records`: o remetente das respostas é o do Pipeelo.",
+                "summary": "Listar caixas de e-mail",
+                "tags": [
+                    "E-mail"
+                ],
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/EmailAccountData"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "email.store",
+                "description": "Conecta um e-mail de suporte (`name` é o nome que aparece no remetente). Gera o endereço de encaminhamento único (`forward_address`) para a regra de encaminhamento do cliente e pede ao SES a identidade do domínio do e-mail, devolvendo os 3 registros CNAME de DKIM em `dkim_records` enquanto o domínio não está verificado. Domínios públicos não chamam o SES. Domínio que já tem outra caixa neste workspace reaproveita a verificação: se já verificado, não consulta o SES; se pendente, só consulta. Domínio de entrada ou do remetente do Pipeelo retorna 422. E-mail já conectado retorna 409. Domínio que está em outro workspace, verificado ou não, inclusive em caixa apagada, retorna 409, exceto domínios públicos; também retorna 409 o domínio já verificado no SES que não pertence a este workspace. Caixa apagada antes no mesmo workspace é restaurada com o mesmo endereço de encaminhamento.",
+                "summary": "Conectar caixa de e-mail",
+                "tags": [
+                    "E-mail"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RegisterEmailAccountRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EmailAccountData"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/email/{id}": {
+            "put": {
+                "operationId": "email.update",
+                "description": "Atualiza o nome, a categoria e o assistente de IA de uma caixa de e-mail conectada. O e-mail e o endereço de encaminhamento não mudam.",
+                "summary": "Atualizar caixa de e-mail",
+                "tags": [
+                    "E-mail"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateEmailAccountRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EmailAccountData"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "emailAccount.destroy",
+                "description": "Remove a caixa de e-mail (soft delete). Retorna 422 quando há atendimento aberto na caixa.",
+                "summary": "Remover caixa de e-mail",
+                "tags": [
+                    "E-mail"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/tags": {
             "get": {
                 "operationId": "tags.index",
@@ -26859,6 +26996,51 @@
                 "type": "string",
                 "title": "DispatchSourceEnum"
             },
+            "EmailAccountData": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "tenant_id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "domain": {
+                        "type": "string"
+                    },
+                    "forward_address": {
+                        "type": "string"
+                    },
+                    "category_id": {
+                        "type": "string"
+                    },
+                    "assistant_id": {
+                        "type": "string"
+                    },
+                    "domain_verified_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "dkim_records": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "is_public_domain": {
+                        "type": "boolean"
+                    }
+                },
+                "title": "EmailAccountData"
+            },
             "EmbeddedSignupWhatsappCloudRequest": {
                 "type": "object",
                 "properties": {
@@ -28254,6 +28436,39 @@
                     "name"
                 ],
                 "title": "RegisterAppChannelRequest"
+            },
+            "RegisterEmailAccountRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 255
+                    },
+                    "category_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    },
+                    "assistant_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "name",
+                    "email"
+                ],
+                "title": "RegisterEmailAccountRequest"
             },
             "RegisterFacebookMessengerRequest": {
                 "type": "object",
@@ -31146,6 +31361,30 @@
                 },
                 "title": "UpdateDepartmentGroupRequest"
             },
+            "UpdateEmailAccountRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "category_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    },
+                    "assistant_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    }
+                },
+                "title": "UpdateEmailAccountRequest"
+            },
             "UpdateFacebookMessengerRequest": {
                 "type": "object",
                 "properties": {
@@ -33724,6 +33963,10 @@
             "description": "Bots do Telegram conectados."
         },
         {
+            "name": "E-mail",
+            "description": "Caixas de e-mail de suporte conectadas por encaminhamento."
+        },
+        {
             "name": "Canal In-App",
             "description": "Canal de atendimento dentro do aplicativo do tenant: envio público, socket e histórico."
         },
@@ -33878,6 +34121,7 @@
                 "Instagram",
                 "Google",
                 "Telegram",
+                "E-mail",
                 "Canal In-App",
                 "Canal do Site"
             ]
