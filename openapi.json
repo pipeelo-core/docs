@@ -13958,7 +13958,7 @@
         "/analytics/chat/nps": {
             "get": {
                 "operationId": "analytics.chat.nps",
-                "description": "Retorna o NPS e o CSAT do período com totais de promotores, detratores e neutros. O CSAT é o percentual de notas 9 e 10. Com `user_id`, ficam de fora as notas que não contam para esse atendente (`PATCH /chats/rating-exclusion`). Com `export=xlsx`, baixa a planilha das conversas avaliadas que entram na conta, em ordem de início, com protocolo, data, cliente, telefone, documento, nota, grupo (detrator, neutro ou promotor), atendentes humanos, departamento e motivo de encerramento. Exige `start_period` e `end_period` (máximo de 90 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna o NPS e o CSAT do período com totais de promotores, detratores e neutros. O CSAT é o percentual de notas 9 e 10. Com `user_id`, ficam de fora as notas que não contam para esse atendente (`PATCH /chats/rating-exclusion`). Com `export=xlsx`, baixa a planilha das conversas avaliadas que entram na conta, em ordem de início, com protocolo, data, cliente, telefone, documento, nota, grupo (detrator, neutro ou promotor), atendentes humanos, departamento e motivo de encerramento. Exige `start_period` e `end_period` (máximo de 90 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar NPS e CSAT",
                 "tags": [
                     "Métricas de conversas"
@@ -14155,7 +14155,7 @@
         "/analytics/chat/satisfaction": {
             "get": {
                 "operationId": "analytics.chat.satisfaction",
-                "description": "Retorna, das conversas iniciadas no período, quantas terminaram em cada nível de sentimento do cliente, de muito satisfeito a muito insatisfeito, e quantas tiveram cada motivo, conforme anotado no histórico da conversa. Conversas sem sentimento anotado ficam de fora do total. Exige `start_period` e `end_period` (máximo de 90 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna, das conversas iniciadas no período, quantas terminaram em cada nível de sentimento do cliente, de muito satisfeito a muito insatisfeito, e quantas tiveram cada motivo, conforme anotado no histórico da conversa. Conversas sem sentimento anotado ficam de fora do total. Exige `start_period` e `end_period` (máximo de 90 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar sentimento dos clientes",
                 "tags": [
                     "Métricas de conversas"
@@ -14376,7 +14376,7 @@
         "/analytics/chat/graph": {
             "get": {
                 "operationId": "analytics.chat.graph",
-                "description": "Retorna, por período, o total de conversas iniciadas (`count`), quantas o cliente iniciou (`customer_count`) e quantas a empresa iniciou (`company_count`), com `granularity` de dia ou hora. Conversas sem mensagem ou anteriores a 06/07/2026 entram só no total. Com `export=csv`, retorna o arquivo CSV com as mesmas colunas. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna, por período, o total de conversas iniciadas (`count`), quantas o cliente iniciou (`customer_count`) e quantas a empresa iniciou (`company_count`), com `granularity` de dia ou hora. Conversas sem mensagem ou anteriores a 06/07/2026 entram só no total. Com `export=csv`, retorna o arquivo CSV com as mesmas colunas. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar volume de conversas",
                 "tags": [
                     "Métricas de conversas"
@@ -14724,7 +14724,7 @@
         "/analytics/chat/first-response-time": {
             "get": {
                 "operationId": "analytics.chat.first-response-time",
-                "description": "Retorna a média de tempo até a primeira resposta em segundos no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna a média de tempo até a primeira resposta em segundos no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar tempo de primeira resposta",
                 "tags": [
                     "Métricas de conversas"
@@ -14897,7 +14897,7 @@
         "/analytics/chat/bot-completed": {
             "get": {
                 "operationId": "analytics.chat.bot-completed",
-                "description": "Retorna quantas conversas iniciadas no período, pelo cliente ou pela empresa, não tiveram atendente humano, só o usuário bot (IA e automações). Inclui envio automático sem resposta do cliente. Conversas sem mensagem ficam de fora. Com `group_id`, conta só as conversas só com IA que a IA marcou no grupo ao fechar. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna quantas conversas iniciadas no período, pelo cliente ou pela empresa, não tiveram atendente humano, só o usuário bot (IA e automações). Inclui envio automático sem resposta do cliente. Conversas sem mensagem ficam de fora. Com `group_id`, conta só as conversas só com IA que a IA marcou no grupo ao fechar. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
                 "summary": "Contar conversas sem humano",
                 "tags": [
                     "Métricas de conversas"
@@ -15241,7 +15241,7 @@
         "/analytics/chat/bot-share": {
             "get": {
                 "operationId": "analytics.chat.bot-share",
-                "description": "Retorna, de 0 a 100, quanto do trabalho com os clientes foi feito pelo usuário bot (IA e automações). Funciona como um placar: cada resposta ao cliente vale 1 ponto para quem respondeu, pela data de fechamento da conversa; cada conversa iniciada pela empresa vale 1 ponto, pela data de início, para a automação quando não teve humano ou veio de campanha ou notificador, e para o atendente nos outros casos. O valor é a parte dos pontos da IA e da automação. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna, de 0 a 100, quanto do trabalho com os clientes foi feito pelo usuário bot (IA e automações). Funciona como um placar: cada resposta ao cliente vale 1 ponto para quem respondeu, pela data de fechamento da conversa; cada conversa iniciada pela empresa vale 1 ponto, pela data de início, para a automação quando não teve humano ou veio de campanha ou notificador, e para o atendente nos outros casos. O valor é a parte dos pontos da IA e da automação. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar participação de IA e automação",
                 "tags": [
                     "Métricas de conversas"
@@ -15414,7 +15414,7 @@
         "/analytics/chat/reason-events": {
             "get": {
                 "operationId": "analytics.chat.close-events",
-                "description": "Retorna o total de encerramentos por motivo no período, com o motivo mais e menos frequente. `chats` conta as conversas com ao menos um motivo, uma vez cada; `total` soma os motivos, e uma conversa pode ter vários. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna o total de encerramentos por motivo no período, com o motivo mais e menos frequente. `chats` conta as conversas com ao menos um motivo, uma vez cada; `total` soma os motivos, e uma conversa pode ter vários. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar motivos de encerramento agregados",
                 "tags": [
                     "Métricas de conversas"
@@ -15617,7 +15617,7 @@
         "/analytics/chat/initiation-stats": {
             "get": {
                 "operationId": "analytics.chat.initiation-stats",
-                "description": "Retorna quantas conversas foram iniciadas pelo cliente, pela empresa e sem mensagens no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna quantas conversas foram iniciadas pelo cliente, pela empresa e sem mensagens no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar origem das conversas",
                 "tags": [
                     "Métricas de conversas"
@@ -16010,7 +16010,7 @@
         "/analytics/chat/queue-time": {
             "get": {
                 "operationId": "analytics.chat.queue-time",
-                "description": "Retorna a média de tempo de espera em fila em segundos no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna a média de tempo de espera em fila em segundos no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar tempo médio em fila",
                 "tags": [
                     "Métricas de conversas"
@@ -16183,7 +16183,7 @@
         "/analytics/chat/message-averages": {
             "get": {
                 "operationId": "analytics.chat.message-averages",
-                "description": "Retorna a média de mensagens enviadas pelo cliente e pela empresa por conversa no período, quantas conversas entraram na conta e o percentual das conversas com nota da pesquisa. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna a média de mensagens enviadas pelo cliente e pela empresa por conversa no período, quantas conversas entraram na conta e o percentual das conversas com nota da pesquisa. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar média de mensagens por conversa",
                 "tags": [
                     "Métricas de conversas"
@@ -17066,7 +17066,7 @@
         "/analytics/chat/retention": {
             "get": {
                 "operationId": "analytics.chat.retention",
-                "description": "Retorna as conversas em que o cliente pediu para cancelar o serviço: quantas terminaram com ele ficando (`retained`), quantas com o cancelamento mantido (`canceled`) e a taxa de retenção, da empresa e de cada atendente. O desfecho vem da análise da IA feita no fechamento; conta só a do assistente de análise mais antigo. Cada conversa vai para o último atendente; a atendida só pela IA entra só no total. Para o gerente sem `can_view_all_departments`, só as conversas dos departamentos dele. Exige `start_period` e `end_period` (máximo de 60 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id`, `assistant_id` ou `sub_channel_id`.",
+                "description": "Retorna as conversas em que o cliente pediu para cancelar o serviço: quantas terminaram com ele ficando (`retained`), quantas com o cancelamento mantido (`canceled`) e a taxa de retenção, da empresa e de cada atendente. O desfecho vem da análise da IA feita no fechamento; conta só a do assistente de análise mais antigo. Cada conversa vai para o último atendente; a atendida só pela IA entra só no total. Para o gerente sem `can_view_all_departments`, só as conversas dos departamentos dele. Exige `start_period` e `end_period` (máximo de 60 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id` ou `assistant_id`.",
                 "summary": "Consultar taxa de retenção",
                 "tags": [
                     "Métricas de conversas"
@@ -17129,7 +17129,7 @@
                     {
                         "name": "initiated_by",
                         "in": "query",
-                        "description": "Só as conversas iniciadas pelo cliente (`customer`) ou pela empresa (`user`). Exige período de até 7 dias e não combina com `user_id`, `assistant_id` ou `sub_channel_id`.",
+                        "description": "Só as conversas iniciadas pelo cliente (`customer`) ou pela empresa (`user`). Exige período de até 7 dias e não combina com `user_id` ou `assistant_id`.",
                         "schema": {
                             "type": [
                                 "string",
