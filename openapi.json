@@ -1281,6 +1281,53 @@
                 }
             }
         },
+        "/chats/clear-ratings": {
+            "patch": {
+                "operationId": "chats.clear-ratings",
+                "description": "Apaga as notas (NPS e CSAT) das conversas da empresa iniciadas entre `start_period` e `end_period`. As conversas continuam; só a nota sai, de todos os relatórios e listas, e não dá para desfazer. Para guardar as notas antes, use `GET /analytics/chat/nps` com `export=xlsx` e o mesmo período. As datas vão no formato `Y-m-d H:i`, no mesmo horário usado pelos relatórios; o fim não pode estar no futuro e o período máximo é de 90 dias (acima disso, 400). `cleared` traz quantas notas foram apagadas. Cada chamada fica no registro de atividades (`GET /activity-logs`, ação `chat.ratings_cleared`) com o período e o total. Só administrador e suporte; os demais recebem 403. As notas de ligações não mudam.",
+                "summary": "Limpar as notas de um período",
+                "tags": [
+                    "Ações de conversa"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClearChatRatingsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "cleared": {
+                                            "type": "integer",
+                                            "description": "Quantidade de notas apagadas."
+                                        }
+                                    },
+                                    "required": [
+                                        "cleared"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/chats/close": {
             "patch": {
                 "operationId": "chats.finish",
@@ -24636,6 +24683,22 @@
                     "code"
                 ],
                 "title": "ClaimAppChannelInviteRequest"
+            },
+            "ClearChatRatingsRequest": {
+                "type": "object",
+                "properties": {
+                    "start_period": {
+                        "type": "string"
+                    },
+                    "end_period": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "start_period",
+                    "end_period"
+                ],
+                "title": "ClearChatRatingsRequest"
             },
             "CloseChatRequest": {
                 "type": "object",
