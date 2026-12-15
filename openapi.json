@@ -7872,7 +7872,7 @@
         "/dispatch-failures": {
             "get": {
                 "operationId": "dispatchFailure.index",
-                "description": "Retorna as falhas de envio por cliente de notificadores e campanhas (telefone, nome e motivo: `CHAT_IN_PROGRESS`, `SEND_FAILED` ou `NOT_DELIVERED`), ordenadas da mais recente.",
+                "description": "Retorna as falhas de envio por cliente de notificadores e campanhas (telefone, nome e motivo: `CHAT_IN_PROGRESS`, `SEND_FAILED` ou `NOT_DELIVERED`), ordenadas da mais recente. `reason_detail` traz o detalhe da falha, quando houver; código conhecido da Meta sai em português, com o código entre parênteses.",
                 "summary": "Listar falhas de envio",
                 "tags": [
                     "Falhas de envio"
@@ -18672,7 +18672,7 @@
         "/notifier/dispatches/count/{notifierId}": {
             "get": {
                 "operationId": "notifier.dispatchesCount",
-                "description": "Retorna a quantidade de disparos pendentes de um notificador do motor interno (outros retornam 404). `is_fetching` indica se há uma busca em andamento.",
+                "description": "Retorna a quantidade de disparos pendentes de um notificador do motor interno (outros retornam 404). `is_fetching` indica se há uma busca em andamento. `fetch_error` traz o motivo da última busca que falhou no ERP e volta a `null` quando uma busca termina bem.",
                 "summary": "Contar disparos do notificador",
                 "tags": [
                     "Notificadores"
@@ -18703,11 +18703,19 @@
                                         },
                                         "is_fetching": {
                                             "type": "boolean"
+                                        },
+                                        "fetch_error": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Motivo da última busca que falhou no ERP; `null` quando não há falha."
                                         }
                                     },
                                     "required": [
                                         "count",
-                                        "is_fetching"
+                                        "is_fetching",
+                                        "fetch_error"
                                     ]
                                 }
                             }
@@ -26814,6 +26822,12 @@
                     },
                     "reason": {
                         "$ref": "#/components/schemas/DispatchFailureReasonEnum"
+                    },
+                    "reason_detail": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "created_at": {
                         "type": "string",
