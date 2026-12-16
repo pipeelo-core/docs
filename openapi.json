@@ -151,6 +151,32 @@
                         }
                     },
                     {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "description": "Só as contas conectadas (subcanais) da lista.",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "description": "Todas as contas conectadas (subcanais), menos as da lista. Mantém as análises sem conta.",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
                         "name": "with_total",
                         "in": "query",
                         "description": "Devolve `total` com os mesmos filtros. Honrado só na primeira página (sem `cursor`).",
@@ -1228,7 +1254,7 @@
         "/auth/me": {
             "get": {
                 "operationId": "auth.me",
-                "description": "Retorna os dados do usuário dono do token utilizado na requisição. `pause_reason` traz o motivo da pausa atual (`id`, `name` e `is_system`, que vem `true` no motivo Inatividade, criado pelo sistema) e vem `null` fora da pausa e na pausa sem motivo. Com a pausa manual desligada (`ENABLE_USER_MANUAL_PAUSE`), quem está em pausa volta para o último Ativo ao consultar, menos na pausa por Inatividade com `AUTO_PAUSE_IDLE_USERS` ligada. `auto_activate_at` traz a hora em que a pausa volta sozinha para o Ativo (o início da pausa mais o tempo do motivo) e vem `null` quando a pausa não volta sozinha.",
+                "description": "Retorna os dados do usuário dono do token utilizado na requisição. `pause_reason` traz o motivo da pausa atual (`id`, `name` e `is_system`, que vem `true` no motivo Inatividade, criado pelo sistema) e vem `null` fora da pausa e na pausa sem motivo. Com a pausa manual desligada (`ENABLE_USER_MANUAL_PAUSE`), quem está em pausa volta para o último Ativo ao consultar, menos na pausa por Inatividade com `AUTO_PAUSE_IDLE_USERS` ligada. `auto_activate_at` traz a hora em que a pausa volta sozinha para o Ativo (o início da pausa mais o tempo do motivo) e vem `null` quando a pausa não volta sozinha. `unseen_updates_count` traz quantas novidades da plataforma o cargo do usuário pode ver e ainda não foram vistas.",
                 "summary": "Consultar usuário autenticado",
                 "tags": [
                     "Autenticação"
@@ -1328,71 +1354,10 @@
                 }
             }
         },
-        "/chats/close": {
-            "patch": {
-                "operationId": "chats.finish",
-                "description": "Encerra a conversa informada em `chat_id`. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\"",
-                "summary": "Encerrar conversa",
-                "tags": [
-                    "Ações de conversa"
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CloseChatRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "204": {
-                        "description": "No content"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    }
-                }
-            }
-        },
-        "/chats/close/multiple": {
-            "post": {
-                "operationId": "chats.finish-multiple-chats",
-                "description": "Encerra em massa as conversas informadas ou as que atendem aos filtros. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. As conversas fechadas da lista ficam de fora, sem erro.",
-                "summary": "Encerrar várias conversas",
-                "tags": [
-                    "Ações de conversa"
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CloseMultipleChatsRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "204": {
-                        "description": "No content"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    }
-                }
-            }
-        },
         "/chats/send-to-category-queue": {
             "post": {
                 "operationId": "chats.send-to-category-queue",
-                "description": "Envia a conversa para a fila da categoria informada em `category_id`, com nota opcional. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\"",
+                "description": "Envia a conversa para a fila da categoria informada em `category_id`, com nota opcional. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\" Usuário com `can_transfer_chats` `false` recebe `403`.",
                 "summary": "Transferir para categoria",
                 "tags": [
                     "Ações de conversa"
@@ -1423,7 +1388,7 @@
         "/chats/send-to-user": {
             "post": {
                 "operationId": "chats.send-to-user",
-                "description": "Transfere a conversa para o atendente informado em `user_id`, com nota opcional. O departamento acompanha o atendente: continua o atual se ele faz parte; senão vai para o único departamento dele. `category_id` opcional escolhe o departamento quando o atendente tem mais de um — precisa ser um dos departamentos dele, senão é ignorado. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\"",
+                "description": "Transfere a conversa para o atendente informado em `user_id`, com nota opcional. O departamento acompanha o atendente: continua o atual se ele faz parte; senão vai para o único departamento dele. `category_id` opcional escolhe o departamento quando o atendente tem mais de um — precisa ser um dos departamentos dele, senão é ignorado. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\" Usuário com `can_transfer_chats` `false` só pode transferir para ele mesmo; para outro usuário, recebe `403`.",
                 "summary": "Transferir para usuário",
                 "tags": [
                     "Ações de conversa"
@@ -1454,7 +1419,7 @@
         "/chats/send-multiple-to-user": {
             "post": {
                 "operationId": "chats.send-multiple-chats-to-user",
-                "description": "Transfere em massa conversas para um atendente. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. O departamento de cada conversa segue a mesma regra da transferência individual; `target_category_id` opcional (no corpo) coloca todas no departamento escolhido, que precisa ser um dos departamentos do atendente. As conversas fechadas da lista ficam de fora, sem erro. Com `is_all_chats=true` e o filtro `user_id` igual ao usuário autenticado, ele fica 5 minutos fora da distribuição automática da fila.",
+                "description": "Transfere em massa conversas para um atendente. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. O departamento de cada conversa segue a mesma regra da transferência individual; `target_category_id` opcional (no corpo) coloca todas no departamento escolhido, que precisa ser um dos departamentos do atendente. As conversas fechadas da lista ficam de fora, sem erro. Com `is_all_chats=true` e o filtro `user_id` igual ao usuário autenticado, ele fica 5 minutos fora da distribuição automática da fila. Usuário com `can_transfer_chats` `false` só pode transferir para ele mesmo; para outro usuário, recebe `403`.",
                 "summary": "Transferir várias para usuário",
                 "tags": [
                     "Ações de conversa"
@@ -1485,7 +1450,7 @@
         "/chats/send-multiple-category-queue": {
             "post": {
                 "operationId": "chats.send-multiple-chats-to-category-queue",
-                "description": "Envia em massa conversas para a fila de uma categoria. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. As conversas fechadas da lista ficam de fora, sem erro. Com `is_all_chats=true` e o filtro `user_id` igual ao usuário autenticado, ele fica 5 minutos fora da distribuição automática da fila.",
+                "description": "Envia em massa conversas para a fila de uma categoria. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. As conversas fechadas da lista ficam de fora, sem erro. Com `is_all_chats=true` e o filtro `user_id` igual ao usuário autenticado, ele fica 5 minutos fora da distribuição automática da fila. Usuário com `can_transfer_chats` `false` recebe `403`.",
                 "summary": "Transferir várias para categoria",
                 "tags": [
                     "Ações de conversa"
@@ -1496,6 +1461,128 @@
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/SendMultipleChatsToCategoryQueueRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/chats/send-to-ai": {
+            "post": {
+                "operationId": "chats.send-to-ai",
+                "description": "Transfere a conversa para atendimento pelo assistente de IA. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\" Usuário com `can_transfer_chats` `false` recebe `403`.",
+                "summary": "Enviar para IA",
+                "tags": [
+                    "Ações de conversa"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SendChatToAIRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/chats/send-multiple-to-ai": {
+            "post": {
+                "operationId": "chats.send-multiple-chats-to-ai",
+                "description": "Transfere em massa conversas para atendimento pelo assistente de IA. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. As conversas fechadas da lista ficam de fora, sem erro. Usuário com `can_transfer_chats` `false` recebe `403`.",
+                "summary": "Enviar várias para IA",
+                "tags": [
+                    "Ações de conversa"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SendMultipleChatsToAIRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/chats/close": {
+            "patch": {
+                "operationId": "chats.finish",
+                "description": "Encerra a conversa informada em `chat_id`. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\" Se a empresa exige motivo ao fechar, o usuário precisa enviar `reason_chat_slug`; sem ele, responde 400 com a mensagem \"É obrigatório informar um motivo ao finalizar a conversa.\" O token permanente não precisa enviar.",
+                "summary": "Encerrar conversa",
+                "tags": [
+                    "Ações de conversa"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CloseChatRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/chats/close/multiple": {
+            "post": {
+                "operationId": "chats.finish-multiple-chats",
+                "description": "Encerra em massa as conversas informadas ou as que atendem aos filtros. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. As conversas fechadas da lista ficam de fora, sem erro. Se a empresa exige motivo ao fechar, o usuário precisa enviar `reason_chat_slug`; sem ele, responde 400 com a mensagem \"É obrigatório informar um motivo ao finalizar a conversa.\" O token permanente não precisa enviar.",
+                "summary": "Encerrar várias conversas",
+                "tags": [
+                    "Ações de conversa"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CloseMultipleChatsRequest"
                             }
                         }
                     }
@@ -1527,67 +1614,6 @@
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/NoteChatRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "204": {
-                        "description": "No content"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    }
-                }
-            }
-        },
-        "/chats/send-to-ai": {
-            "post": {
-                "operationId": "chats.send-to-ai",
-                "description": "Transfere a conversa para atendimento pelo assistente de IA. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\"",
-                "summary": "Enviar para IA",
-                "tags": [
-                    "Ações de conversa"
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/SendChatToAIRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "204": {
-                        "description": "No content"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    }
-                }
-            }
-        },
-        "/chats/send-multiple-to-ai": {
-            "post": {
-                "operationId": "chats.send-multiple-chats-to-ai",
-                "description": "Transfere em massa conversas para atendimento pelo assistente de IA. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. As conversas fechadas da lista ficam de fora, sem erro.",
-                "summary": "Enviar várias para IA",
-                "tags": [
-                    "Ações de conversa"
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/SendMultipleChatsToAIRequest"
                             }
                         }
                     }
@@ -7951,7 +7977,7 @@
         "/dispatch-failures": {
             "get": {
                 "operationId": "dispatchFailure.index",
-                "description": "Retorna as falhas de envio por cliente de notificadores e campanhas (telefone, nome e motivo: `CHAT_IN_PROGRESS`, `SEND_FAILED` ou `NOT_DELIVERED`), ordenadas da mais recente. `reason_detail` traz o detalhe da falha, quando houver; código conhecido da Meta sai em português, com o código entre parênteses.",
+                "description": "Retorna as falhas de envio por cliente de notificadores e campanhas (telefone, nome e motivo: `CHAT_IN_PROGRESS`, `SEND_FAILED`, `NOT_DELIVERED` ou `OS_TYPE_EXCLUDED`), ordenadas da mais recente. `reason_detail` traz o detalhe da falha, quando houver (no `OS_TYPE_EXCLUDED`, o tipo de OS); código conhecido da Meta sai em português, com o código entre parênteses.",
                 "summary": "Listar falhas de envio",
                 "tags": [
                     "Falhas de envio"
@@ -7984,7 +8010,7 @@
                     {
                         "name": "reason",
                         "in": "query",
-                        "description": "Filtra pelo motivo: `chat_in_progress`, `send_failed` ou `not_delivered`.",
+                        "description": "Filtra pelo motivo: `chat_in_progress`, `send_failed`, `not_delivered` ou `os_type_excluded`.",
                         "schema": {
                             "type": "string"
                         }
@@ -8177,7 +8203,7 @@
                     {
                         "name": "reason",
                         "in": "query",
-                        "description": "Filtra pelo motivo: `chat_in_progress`, `send_failed` ou `not_delivered`.",
+                        "description": "Filtra pelo motivo: `chat_in_progress`, `send_failed`, `not_delivered` ou `os_type_excluded`.",
                         "schema": {
                             "type": "string"
                         }
@@ -12346,6 +12372,32 @@
                         }
                     },
                     {
+                        "name": "sub_channel_ids[]",
+                        "in": "query",
+                        "description": "Casos com algum contato por uma dessas contas conectadas (subcanais).",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
+                        "name": "exclude_sub_channel_ids[]",
+                        "in": "query",
+                        "description": "Casos com algum contato fora dessas contas conectadas (subcanais), inclusive contato sem conta.",
+                        "schema": {
+                            "type": "array",
+                            "format": "uuid",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    },
+                    {
                         "name": "min_contacts",
                         "in": "query",
                         "description": "Só casos com essa quantidade de contatos ou mais (`contacts_count`), de 2 a 10. Sem o filtro, vêm todos.",
@@ -14180,7 +14232,7 @@
         "/analytics/chat/nps": {
             "get": {
                 "operationId": "analytics.chat.nps",
-                "description": "Retorna o NPS e o CSAT do período com totais de promotores, detratores e neutros. O CSAT é o percentual de notas 9 e 10. Com `user_id`, ficam de fora as notas que não contam para esse atendente (`PATCH /chats/rating-exclusion`). Com `attended_by` (opcional), conta só as conversas em que um atendente humano enviou mensagem (`human`) ou só as demais (`ai`). Com `export=xlsx`, baixa a planilha das conversas avaliadas que entram na conta, em ordem de início, com protocolo, data, cliente, telefone, documento, nota, grupo (detrator, neutro ou promotor), atendentes humanos, departamento e motivo de encerramento. Exige `start_period` e `end_period` (máximo de 90 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
+                "description": "Retorna o NPS e o CSAT do período com totais de promotores, detratores e neutros. O CSAT é o percentual de notas 9 e 10. Com `user_id`, ficam de fora as notas que não contam para esse atendente (`PATCH /chats/rating-exclusion`). Com `attended_by` (opcional), conta só as conversas em que um atendente humano enviou mensagem (`human`) ou só as demais (`ai`). Com `export=xlsx`, baixa a planilha das conversas avaliadas que entram na conta, em ordem de início, com protocolo, data, cliente, telefone, documento, nota, grupo (detrator, neutro ou promotor), atendentes humanos, departamento e motivo de encerramento. Exige `start_period` e `end_period` (máximo de 90 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar NPS e CSAT",
                 "tags": [
                     "Métricas de conversas"
@@ -14416,7 +14468,7 @@
         "/analytics/chat/satisfaction": {
             "get": {
                 "operationId": "analytics.chat.satisfaction",
-                "description": "Retorna, das conversas iniciadas no período, quantas terminaram em cada nível de sentimento do cliente, de muito satisfeito a muito insatisfeito, e quantas tiveram cada motivo, conforme anotado no histórico da conversa. Conversas sem sentimento anotado ficam de fora do total. Exige `start_period` e `end_period` (máximo de 90 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
+                "description": "Retorna, das conversas iniciadas no período, quantas terminaram em cada nível de sentimento do cliente, de muito satisfeito a muito insatisfeito, e quantas tiveram cada motivo, conforme anotado no histórico da conversa. Conversas sem sentimento anotado ficam de fora do total. Exige `start_period` e `end_period` (máximo de 90 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar sentimento dos clientes",
                 "tags": [
                     "Métricas de conversas"
@@ -14661,7 +14713,7 @@
         "/analytics/chat/graph": {
             "get": {
                 "operationId": "analytics.chat.graph",
-                "description": "Retorna, por período, o total de conversas iniciadas (`count`), quantas o cliente iniciou (`customer_count`) e quantas a empresa iniciou (`company_count`), com `granularity` de dia ou hora. Conversas sem mensagem ou anteriores a 06/07/2026 entram só no total. Com `export=csv`, retorna o arquivo CSV com as mesmas colunas. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
+                "description": "Retorna, por período, o total de conversas iniciadas (`count`), quantas o cliente iniciou (`customer_count`) e quantas a empresa iniciou (`company_count`), com `granularity` de dia ou hora. Conversas sem mensagem ou anteriores a 06/07/2026 entram só no total. Com `export=csv`, retorna o arquivo CSV com as mesmas colunas. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar volume de conversas",
                 "tags": [
                     "Métricas de conversas"
@@ -15057,7 +15109,7 @@
         "/analytics/chat/first-response-time": {
             "get": {
                 "operationId": "analytics.chat.first-response-time",
-                "description": "Retorna a média de tempo até a primeira resposta em segundos no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
+                "description": "Retorna a média de tempo até a primeira resposta em segundos no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar tempo de primeira resposta",
                 "tags": [
                     "Métricas de conversas"
@@ -15254,7 +15306,7 @@
         "/analytics/chat/bot-completed": {
             "get": {
                 "operationId": "analytics.chat.bot-completed",
-                "description": "Retorna quantas conversas iniciadas no período, pelo cliente ou pela empresa, não tiveram atendente humano, só o usuário bot (IA e automações). Inclui envio automático sem resposta do cliente. Conversas sem mensagem ficam de fora. Com `group_id`, conta só as conversas só com IA que a IA marcou no grupo ao fechar. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
+                "description": "Retorna quantas conversas iniciadas no período, pelo cliente ou pela empresa, não tiveram atendente humano, só o usuário bot (IA e automações). Inclui envio automático sem resposta do cliente. Conversas sem mensagem ficam de fora. Com `group_id`, conta só as conversas só com IA que a IA marcou no grupo ao fechar. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `group_id` ou `assistant_id`.",
                 "summary": "Contar conversas sem humano",
                 "tags": [
                     "Métricas de conversas"
@@ -15646,7 +15698,7 @@
         "/analytics/chat/bot-share": {
             "get": {
                 "operationId": "analytics.chat.bot-share",
-                "description": "Retorna, de 0 a 100, quanto do trabalho com os clientes foi feito pelo usuário bot (IA e automações). Funciona como um placar: cada resposta ao cliente vale 1 ponto para quem respondeu, pela data de fechamento da conversa; cada conversa iniciada pela empresa vale 1 ponto, pela data de início, para a automação quando não teve humano ou veio de campanha ou notificador, e para o atendente nos outros casos. O valor é a parte dos pontos da IA e da automação. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
+                "description": "Retorna, de 0 a 100, quanto do trabalho com os clientes foi feito pelo usuário bot (IA e automações). Funciona como um placar: cada resposta ao cliente vale 1 ponto para quem respondeu, pela data de fechamento da conversa; cada conversa iniciada pela empresa vale 1 ponto, pela data de início, para a automação quando não teve humano ou veio de campanha ou notificador, e para o atendente nos outros casos. O valor é a parte dos pontos da IA e da automação. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar participação de IA e automação",
                 "tags": [
                     "Métricas de conversas"
@@ -15843,7 +15895,7 @@
         "/analytics/chat/reason-events": {
             "get": {
                 "operationId": "analytics.chat.close-events",
-                "description": "Retorna o total de encerramentos por motivo no período, com o motivo mais e menos frequente. `chats` conta as conversas com ao menos um motivo, uma vez cada; `total` soma os motivos, e uma conversa pode ter vários. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
+                "description": "Retorna o total de encerramentos por motivo no período, com o motivo mais e menos frequente. `chats` conta as conversas com ao menos um motivo, uma vez cada; `total` soma os motivos, e uma conversa pode ter vários. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar motivos de encerramento agregados",
                 "tags": [
                     "Métricas de conversas"
@@ -16070,7 +16122,7 @@
         "/analytics/chat/initiation-stats": {
             "get": {
                 "operationId": "analytics.chat.initiation-stats",
-                "description": "Retorna quantas conversas foram iniciadas pelo cliente, pela empresa e sem mensagens no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
+                "description": "Retorna quantas conversas foram iniciadas pelo cliente, pela empresa e sem mensagens no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar origem das conversas",
                 "tags": [
                     "Métricas de conversas"
@@ -16511,7 +16563,7 @@
         "/analytics/chat/queue-time": {
             "get": {
                 "operationId": "analytics.chat.queue-time",
-                "description": "Retorna a média de tempo de espera em fila em segundos no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
+                "description": "Retorna a média de tempo de espera em fila em segundos no período. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar tempo médio em fila",
                 "tags": [
                     "Métricas de conversas"
@@ -16708,7 +16760,7 @@
         "/analytics/chat/message-averages": {
             "get": {
                 "operationId": "analytics.chat.message-averages",
-                "description": "Retorna a média de mensagens enviadas pelo cliente e pela empresa por conversa no período, quantas conversas entraram na conta e o percentual das conversas com nota da pesquisa. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `category_id`, `group_id` ou `assistant_id`.",
+                "description": "Retorna a média de mensagens enviadas pelo cliente e pela empresa por conversa no período, quantas conversas entraram na conta e o percentual das conversas com nota da pesquisa. Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar média de mensagens por conversa",
                 "tags": [
                     "Métricas de conversas"
@@ -17615,7 +17667,7 @@
         "/analytics/chat/retention": {
             "get": {
                 "operationId": "analytics.chat.retention",
-                "description": "Retorna as conversas em que o cliente pediu para cancelar o serviço: quantas terminaram com ele ficando (`retained`), quantas com o cancelamento mantido (`canceled`) e a taxa de retenção, da empresa e de cada atendente. O desfecho vem da análise da IA feita no fechamento; conta só a do assistente de análise mais antigo. Cada conversa vai para o último atendente; a atendida só pela IA entra só no total. Para o gerente sem `can_view_all_departments`, só as conversas dos departamentos dele. Exige `start_period` e `end_period` (máximo de 60 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id` ou `assistant_id`.",
+                "description": "Retorna as conversas em que o cliente pediu para cancelar o serviço: quantas terminaram com ele ficando (`retained`), quantas com o cancelamento mantido (`canceled`) e a taxa de retenção, da empresa e de cada atendente. O desfecho vem da análise da IA feita no fechamento; conta só a do assistente de análise mais antigo. Cada conversa vai para o último atendente; a atendida só pela IA entra só no total. Para o gerente sem `can_view_all_departments`, só as conversas dos departamentos dele. Exige `start_period` e `end_period` (máximo de 60 dias). Com `initiated_by` (`customer` ou `user`), só as conversas iniciadas pelo cliente ou pela empresa: exige período de até 7 dias e não combina com `user_id`, `group_id` ou `assistant_id`.",
                 "summary": "Consultar taxa de retenção",
                 "tags": [
                     "Métricas de conversas"
@@ -17678,7 +17730,7 @@
                     {
                         "name": "sub_channel_ids[]",
                         "in": "query",
-                        "description": "Só as contas conectadas (subcanais) da lista. Não combina com `initiated_by`.",
+                        "description": "Só as contas conectadas (subcanais) da lista.",
                         "schema": {
                             "type": "array",
                             "format": "uuid",
@@ -17691,7 +17743,7 @@
                     {
                         "name": "exclude_sub_channel_ids[]",
                         "in": "query",
-                        "description": "Todas as contas conectadas (subcanais), menos as da lista. Mantém as conversas sem conta, como as importadas. Não combina com `initiated_by`.",
+                        "description": "Todas as contas conectadas (subcanais), menos as da lista. Mantém as conversas sem conta, como as importadas.",
                         "schema": {
                             "type": "array",
                             "format": "uuid",
@@ -18660,7 +18712,7 @@
             },
             "post": {
                 "operationId": "notifier.store",
-                "description": "Cria um notificador. `dispatch_config.message_channel` aceita `WHATSAPP_OFFICIAL` (padrão), `WHATSAPP_CLOUD` ou `WHATSAPP_GO`. No `WHATSAPP_GO` não há template: `dispatch_config.message` traz o texto do aviso, com as variáveis do adapter no formato `{{name}}`, e `dispatch_config.sub_channel_id` indica a conexão do Go; os dois são obrigatórios nesse canal. No Go, `send_pix_button` e `send_boleto_button` do `fetch_config` mandam o código PIX e a linha digitável em mensagens separadas, logo depois do aviso, e a fatura sem os dois vai só com o texto. `dispatch_config.goal_name` (até 255 caracteres) e `dispatch_config.goal_description` definem o objetivo opcional do notificador, que a IA da Análise julga quando a conversa fecha; só um dos dois → 422. `fetch_interval_hours` liga a busca com intervalo, só nos adaptadores com `supports_fetch_interval` em `GET /notifier/adapters`: o notificador busca e envia a cada N horas, de `dispatch_at` até `dispatch_until` (HH:MM, padrão 20:00), nos dias de `dispatch_days`. A regra pede N de 2 ou mais, `fetch_config.cooldown_days` de 1 ou mais e `dispatch_at` antes de `dispatch_until`; fora dela → 422. `fetch_interval_hours` 0 volta para a busca diária. No `made4graph-offline`, `fetch_config.min_hours` abaixo de 13 → 422, porque a CPE pode levar até 12 h para falar com o ACS. No `hubsoft-contrato`, `fetch_config.upgrade_plan_ids` leva pares `plano atual:plano acima` com IDs numéricos separados por vírgula, como `694:712, 699:720`, e é obrigatório quando `upgrade_plan` ou `upgrade_no_loyalty_price` está mapeada (no Go, as variáveis são as do texto de `dispatch_config.message`); fora do formato ou faltando → 422. `date_field` `suspensao` com `upgrade_plan_ids` ou com `no_loyalty_price`, `upgrade_plan` ou `upgrade_no_loyalty_price` mapeada → 422. `metadata.skip_holidays` (booleano, padrão desligado) segura o envio nos feriados sem setor, e as pendências saem no próximo dia de envio; valor não booleano → 422.",
+                "description": "Cria um notificador. `dispatch_config.message_channel` aceita `WHATSAPP_OFFICIAL` (padrão), `WHATSAPP_CLOUD` ou `WHATSAPP_GO`. No `WHATSAPP_GO` não há template: `dispatch_config.message` traz o texto do aviso, com as variáveis do adapter no formato `{{name}}`, e `dispatch_config.sub_channel_id` indica a conexão do Go; os dois são obrigatórios nesse canal. No Go, `send_pix_button` e `send_boleto_button` do `fetch_config` mandam o código PIX e a linha digitável em mensagens separadas, logo depois do aviso, e a fatura sem os dois vai só com o texto. `dispatch_config.goal_name` (até 255 caracteres) e `dispatch_config.goal_description` definem o objetivo opcional do notificador, que a IA da Análise julga quando a conversa fecha; só um dos dois → 422. `fetch_interval_hours` liga a busca com intervalo, só nos adaptadores com `supports_fetch_interval` em `GET /notifier/adapters`: o notificador busca e envia a cada N horas, de `dispatch_at` até `dispatch_until` (HH:MM, padrão 20:00), nos dias de `dispatch_days`. A regra pede N de 2 ou mais, `fetch_config.cooldown_days` de 1 ou mais e `dispatch_at` antes de `dispatch_until`; fora dela → 422. `fetch_interval_hours` 0 volta para a busca diária. No `made4graph-offline`, `fetch_config.min_hours` abaixo de 13 → 422, porque a CPE pode levar até 12 h para falar com o ACS. No `hubsoft-contrato`, `fetch_config.upgrade_plan_ids` leva pares `plano atual:plano acima` com IDs numéricos separados por vírgula, como `694:712, 699:720`, e é obrigatório quando `upgrade_plan` ou `upgrade_no_loyalty_price` está mapeada (no Go, as variáveis são as do texto de `dispatch_config.message`); fora do formato ou faltando → 422. `date_field` `suspensao` com `upgrade_plan_ids` ou com `no_loyalty_price`, `upgrade_plan` ou `upgrade_no_loyalty_price` mapeada → 422. `metadata.skip_holidays` (booleano, padrão desligado) segura o envio nos feriados sem setor, e as pendências saem no próximo dia de envio; valor não booleano → 422. `metadata.excluded_os_types` (lista de textos, padrão vazio) traz as descrições dos tipos de OS que não recebem o envio de `POST /notifier/dispatch-mk/{notifierId}`: vale o texto inteiro, sem diferenciar maiúsculas, acentos e espaços repetidos; valor que não é lista ou item vazio → 422.",
                 "summary": "Criar notificador",
                 "tags": [
                     "Notificadores"
@@ -18730,7 +18782,7 @@
             },
             "put": {
                 "operationId": "notifier.update",
-                "description": "Atualiza um notificador com as mesmas regras de canal e de objetivo de `POST /notifier`: no `WHATSAPP_GO`, `dispatch_config.message` e `dispatch_config.sub_channel_id` são obrigatórios. O `dispatch_config` enviado troca o atual inteiro, com o objetivo junto. Enquanto a busca do notificador roda ou há notificações aguardando envio, só passa a chamada que traz apenas `enabled` (ligar ou desligar); com qualquer outro campo, responde 409. `fetch_interval_hours`, `dispatch_until`, o `fetch_config.min_hours` do `made4graph-offline` e o `upgrade_plan_ids` e o `date_field` do `hubsoft-contrato` seguem as regras de `POST /notifier`, conferidas no estado final (o que vem na chamada mais o que já está salvo); a chamada que traz só `enabled` não confere as regras. Trocar para um adaptador sem intervalo exige `fetch_interval_hours` 0.",
+                "description": "Atualiza um notificador com as mesmas regras de canal e de objetivo de `POST /notifier`: no `WHATSAPP_GO`, `dispatch_config.message` e `dispatch_config.sub_channel_id` são obrigatórios. O `dispatch_config` enviado troca o atual inteiro, com o objetivo junto. Enquanto a busca do notificador roda ou há notificações aguardando envio, só passa a chamada que traz apenas `enabled` (ligar ou desligar); com qualquer outro campo, responde 409. `fetch_interval_hours`, `dispatch_until`, o `fetch_config.min_hours` do `made4graph-offline` e o `upgrade_plan_ids` e o `date_field` do `hubsoft-contrato` seguem as regras de `POST /notifier`, conferidas no estado final (o que vem na chamada mais o que já está salvo); a chamada que traz só `enabled` não confere as regras. Trocar para um adaptador sem intervalo exige `fetch_interval_hours` 0. `metadata.excluded_os_types` segue a regra de `POST /notifier`, e `[]` limpa a lista; as outras chaves do `metadata` não mudam.",
                 "summary": "Atualizar notificador",
                 "tags": [
                     "Notificadores"
@@ -18802,7 +18854,7 @@
         "/notifier/dispatch": {
             "post": {
                 "operationId": "domain.notifier.notifier.dispatch_166",
-                "description": "Dispara o envio de um template WhatsApp para o cliente informado e registra o disparo. Aceita arquivo em `template_file` (upload) ou `template_file_url`. Templates com botão `ORDER_DETAILS` exigem o objeto `order_details` com `reference_id`, `value` em centavos (`8990`) ou em reais com vírgula ou ponto (`89,90`, `89.90` ou `R$ 89,90`), `product_name` e ao menos uma forma de pagamento: PIX (`type`, `code`, `merchant_name`, `key`; `key_type` opcional — `CNPJ`, `CPF`, `EVP`, `PHONE` ou `EMAIL`, padrão `CNPJ`) e/ou boleto (`digitable_line`, linha digitável com ou sem formatação). Com as duas, o WhatsApp mostra os botões de copiar o código Pix e o código do boleto. Os campos também podem vir fora do objeto, com ponto ou sublinhado no nome (`order_details.value`, `order_details_value`); se vierem também dentro do objeto, valem os de dentro. Sem o objeto a chamada responde 400. Se o notificador não for do motor interno e tiver tags de inclusão (`include_tag_ids` no `fetch_config`), o cliente sem nenhuma dessas tags não recebe e a chamada responde 422. Se tiver tags de exclusão (`exclude_tag_ids` no `fetch_config`), o cliente com uma dessas tags não recebe e a chamada responde 422. No notificador do `WHATSAPP_GO` não há template: a API envia o texto de `dispatch_config.message` trocando cada variável (`{{name}}`) pelo valor de `parameters_body`, na ordem em que as variáveis aparecem no texto ou pelo nome, com `parameters_body` como objeto. O arquivo vai como documento, com o texto na legenda. `order_details` é opcional: `code` (PIX copia e cola) e `digitable_line` vão em mensagens separadas, logo depois do aviso. Variável sem valor responde 400 e conexão do Go desconectada responde 403; nos dois casos a conversa não é aberta.",
+                "description": "Dispara o envio de um template WhatsApp para o cliente informado e registra o disparo. Aceita arquivo em `template_file` (upload) ou `template_file_url`. Templates com botão `ORDER_DETAILS` exigem o objeto `order_details` com `reference_id`, `value` em centavos (`8990`) ou em reais com vírgula ou ponto (`89,90`, `89.90` ou `R$ 89,90`), `product_name` e ao menos uma forma de pagamento: PIX (`type`, `code`, `merchant_name`, `key`; `key_type` opcional — `CNPJ`, `CPF`, `EVP`, `PHONE` ou `EMAIL`, padrão `CNPJ`) e/ou boleto (`digitable_line`, linha digitável com ou sem formatação). Com as duas, o WhatsApp mostra os botões de copiar o código Pix e o código do boleto. Os campos também podem vir fora do objeto, com ponto ou sublinhado no nome (`order_details.value`, `order_details_value`); se vierem também dentro do objeto, valem os de dentro. Sem o objeto, a chamada envia o template reserva do notificador (`fallback_template_id` no `fetch_config`) ou, sem reserva, responde 400. Os valores seguem a ordem das variáveis do template principal, e a API encaixa cada um na variável certa do reserva; a que só o reserva usa vem depois das outras. Variável do reserva sem valor responde 400 e a conversa não é aberta. Sem `fallback_template_parameters_body` no `fetch_config`, o reserva recebe os valores na ordem em que vieram. Se o notificador não for do motor interno e tiver tags de inclusão (`include_tag_ids` no `fetch_config`), o cliente sem nenhuma dessas tags não recebe e a chamada responde 422. Se tiver tags de exclusão (`exclude_tag_ids` no `fetch_config`), o cliente com uma dessas tags não recebe e a chamada responde 422. No notificador do `WHATSAPP_GO` não há template: a API envia o texto de `dispatch_config.message` trocando cada variável (`{{name}}`) pelo valor de `parameters_body`, na ordem em que as variáveis aparecem no texto ou pelo nome, com `parameters_body` como objeto. O arquivo vai como documento, com o texto na legenda. `order_details` é opcional: `code` (PIX copia e cola) e `digitable_line` vão em mensagens separadas, logo depois do aviso. Variável sem valor responde 400 e conexão do Go desconectada responde 403; nos dois casos a conversa não é aberta.",
                 "summary": "Disparar notificação",
                 "tags": [
                     "Notificadores"
@@ -18892,7 +18944,7 @@
         "/notifier/dispatch-mk/{notifierId}": {
             "post": {
                 "operationId": "notifier.dispatchMk",
-                "description": "Recebe o payload de encerramento de OS do MK Solutions e dispara o template do notificador. O token pode ir na URL, em `api_token`. Cada variável do template recebe o dado indicado no exemplo cadastrado nela: `name` (`razaoSocial`), `phone` (`telefone`), `os_id` (`osId`), `assunto` (`tipoOsDescricao`) ou `tecnico` (`usuarioEncerramento`). Exemplo fora dessa lista ou sem valor no payload responde 400 e a conversa não é aberta. No notificador do `WHATSAPP_GO`, os mesmos nomes preenchem as variáveis do texto de `dispatch_config.message` (`{{name}}`). Os outros campos do payload são ignorados.",
+                "description": "Recebe o payload de encerramento de OS do MK Solutions e dispara o template do notificador. O token pode ir na URL, em `api_token`. Cada variável do template recebe o dado indicado no exemplo cadastrado nela: `name` (`razaoSocial`), `phone` (`telefone`), `os_id` (`osId`), `assunto` (`tipoOsDescricao`) ou `tecnico` (`usuarioEncerramento`). Exemplo fora dessa lista ou sem valor no payload responde 400 e a conversa não é aberta. No notificador do `WHATSAPP_GO`, os mesmos nomes preenchem as variáveis do texto de `dispatch_config.message` (`{{name}}`). Se a descrição em `tipoOsDescricao` estiver em `metadata.excluded_os_types` do notificador, o cliente não recebe, a chamada responde 422 e a recusa entra em `GET /dispatch-failures` com o motivo `OS_TYPE_EXCLUDED`. Os outros campos do payload são ignorados.",
                 "summary": "Disparar notificação pelo MK Solutions",
                 "tags": [
                     "Notificadores"
@@ -20675,7 +20727,7 @@
             },
             "put": {
                 "operationId": "users.update",
-                "description": "Atualiza os dados do usuário. `can_view_all_departments` (o gerente vê todos os departamentos no monitoramento e nos relatórios) só é gravado quando quem edita é admin ou support; o mesmo vale para `can_access_monitoring` (o atendente acessa o monitoramento), para `can_close_without_ai` (o atendente vê a opção de fechar a conversa sem passar pela IA de encerramento, mesmo quando a configuração `AI_CHAT_CLOSER` mostra a opção só para os outros perfis) e para `sub_channel_ids` (os números de WhatsApp que o usuário pode usar para iniciar conversa; `null` ou lista vazia libera todos); para os demais papéis, os quatro campos são ignorados. Mudar o cargo (`role_id`) para admin, support ou bot só é aceito quando quem edita é admin, support ou bot; reenviar o cargo atual não conta como mudança. Fora disso, retorna `422`. `group_ids` substitui os grupos vinculados; omitido, os vínculos não mudam. Quando `categories` ou `group_ids` é enviado, as categorias dos grupos vinculados sempre entram na lista; sem `categories`, as atuais são mantidas. `category_weights` (lista de `{category_id, distribution_weight, is_backup}`, peso de 1 a 10) muda o peso e a reserva do usuário nas categorias enviadas e só vale junto com `categories` ou `group_ids`; a categoria sem peso na lista mantém o atual, e a que entra sem peso começa com 1. `is_backup` omitido mantém o atual, e a categoria que entra sem ele começa com `false`. O `distribution_weight` do usuário, se enviado, é ignorado. Mudar `status` para `deactivated` encerra as sessões do usuário, exceto quando ele mesmo se desativa. `pause_reason_id` é o motivo da pausa e vale junto com `status: paused`. Quando a empresa tem motivos de pausa e o usuário pausa a si mesmo, o motivo é obrigatório; o tempo por dia de cada motivo vale só para o atendente. O motivo Inatividade, que o sistema cria na primeira pausa automática por inatividade (`AUTO_PAUSE_IDLE_USERS`), não conta para essa regra e não pode ser escolhido. Retorna `422` quando falta o motivo, quando o motivo não existe ou é o Inatividade, quando o atendente já usou o tempo do motivo no dia, quando o motivo vem na pausa de outro usuário ou quando o usuário já está em pausa. A pausa feita por outro usuário fica sem motivo, e `status: paused` sem motivo para quem já está em pausa mantém a pausa.",
+                "description": "Atualiza os dados do usuário. `can_view_all_departments` (o gerente vê todos os departamentos no monitoramento e nos relatórios) só é gravado quando quem edita é admin ou support; o mesmo vale para `can_access_monitoring` (o atendente acessa o monitoramento), para `can_close_without_ai` (o atendente vê a opção de fechar a conversa sem passar pela IA de encerramento, mesmo quando a configuração `AI_CHAT_CLOSER` mostra a opção só para os outros perfis), para `can_transfer_chats` (com `false`, o usuário não transfere nem devolve conversas, só assume para ele mesmo; o padrão é `true`) e para `sub_channel_ids` (os números de WhatsApp que o usuário pode usar para iniciar conversa; `null` ou lista vazia libera todos); para os demais papéis, os cinco campos são ignorados. Mudar o cargo (`role_id`) para admin, support ou bot só é aceito quando quem edita é admin, support ou bot; reenviar o cargo atual não conta como mudança. Fora disso, retorna `422`. `group_ids` substitui os grupos vinculados; omitido, os vínculos não mudam. Quando `categories` ou `group_ids` é enviado, as categorias dos grupos vinculados sempre entram na lista; sem `categories`, as atuais são mantidas. `category_weights` (lista de `{category_id, distribution_weight, is_backup}`, peso de 1 a 10) muda o peso e a reserva do usuário nas categorias enviadas e só vale junto com `categories` ou `group_ids`; a categoria sem peso na lista mantém o atual, e a que entra sem peso começa com 1. `is_backup` omitido mantém o atual, e a categoria que entra sem ele começa com `false`. O `distribution_weight` do usuário, se enviado, é ignorado. Mudar `status` para `deactivated` encerra as sessões do usuário, exceto quando ele mesmo se desativa. `pause_reason_id` é o motivo da pausa e vale junto com `status: paused`. Quando a empresa tem motivos de pausa e o usuário pausa a si mesmo, o motivo é obrigatório; o tempo por dia de cada motivo vale só para o atendente. O motivo Inatividade, que o sistema cria na primeira pausa automática por inatividade (`AUTO_PAUSE_IDLE_USERS`), não conta para essa regra e não pode ser escolhido. Retorna `422` quando falta o motivo, quando o motivo não existe ou é o Inatividade, quando o atendente já usou o tempo do motivo no dia, quando o motivo vem na pausa de outro usuário ou quando o usuário já está em pausa. A pausa feita por outro usuário fica sem motivo, e `status: paused` sem motivo para quem já está em pausa mantém a pausa.",
                 "summary": "Atualizar usuário",
                 "tags": [
                     "Usuários"
@@ -32663,6 +32715,9 @@
                     "can_close_without_ai": {
                         "type": "boolean"
                     },
+                    "can_transfer_chats": {
+                        "type": "boolean"
+                    },
                     "sub_channel_ids": {
                         "type": [
                             "array",
@@ -33151,6 +33206,9 @@
                     "can_close_without_ai": {
                         "type": "string"
                     },
+                    "can_transfer_chats": {
+                        "type": "string"
+                    },
                     "sub_channel_ids": {
                         "type": "string"
                     },
@@ -33186,6 +33244,7 @@
                     "can_view_all_departments",
                     "can_access_monitoring",
                     "can_close_without_ai",
+                    "can_transfer_chats",
                     "sub_channel_ids",
                     "overtime_until"
                 ],
