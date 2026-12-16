@@ -1392,7 +1392,7 @@
         "/chats/send-to-category-queue": {
             "post": {
                 "operationId": "chats.send-to-category-queue",
-                "description": "Envia a conversa para a fila da categoria informada em `category_id`, com nota opcional. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\"",
+                "description": "Envia a conversa para a fila da categoria informada em `category_id`, com nota opcional. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\" Usuário com `can_transfer_chats` `false` recebe `403`.",
                 "summary": "Transferir para categoria",
                 "tags": [
                     "Ações de conversa"
@@ -1423,7 +1423,7 @@
         "/chats/send-to-user": {
             "post": {
                 "operationId": "chats.send-to-user",
-                "description": "Transfere a conversa para o atendente informado em `user_id`, com nota opcional. O departamento acompanha o atendente: continua o atual se ele faz parte; senão vai para o único departamento dele. `category_id` opcional escolhe o departamento quando o atendente tem mais de um — precisa ser um dos departamentos dele, senão é ignorado. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\"",
+                "description": "Transfere a conversa para o atendente informado em `user_id`, com nota opcional. O departamento acompanha o atendente: continua o atual se ele faz parte; senão vai para o único departamento dele. `category_id` opcional escolhe o departamento quando o atendente tem mais de um — precisa ser um dos departamentos dele, senão é ignorado. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\" Usuário com `can_transfer_chats` `false` só pode transferir para ele mesmo; para outro usuário, recebe `403`.",
                 "summary": "Transferir para usuário",
                 "tags": [
                     "Ações de conversa"
@@ -1454,7 +1454,7 @@
         "/chats/send-multiple-to-user": {
             "post": {
                 "operationId": "chats.send-multiple-chats-to-user",
-                "description": "Transfere em massa conversas para um atendente. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. O departamento de cada conversa segue a mesma regra da transferência individual; `target_category_id` opcional (no corpo) coloca todas no departamento escolhido, que precisa ser um dos departamentos do atendente. As conversas fechadas da lista ficam de fora, sem erro. Com `is_all_chats=true` e o filtro `user_id` igual ao usuário autenticado, ele fica 5 minutos fora da distribuição automática da fila.",
+                "description": "Transfere em massa conversas para um atendente. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. O departamento de cada conversa segue a mesma regra da transferência individual; `target_category_id` opcional (no corpo) coloca todas no departamento escolhido, que precisa ser um dos departamentos do atendente. As conversas fechadas da lista ficam de fora, sem erro. Com `is_all_chats=true` e o filtro `user_id` igual ao usuário autenticado, ele fica 5 minutos fora da distribuição automática da fila. Usuário com `can_transfer_chats` `false` só pode transferir para ele mesmo; para outro usuário, recebe `403`.",
                 "summary": "Transferir várias para usuário",
                 "tags": [
                     "Ações de conversa"
@@ -1485,7 +1485,7 @@
         "/chats/send-multiple-category-queue": {
             "post": {
                 "operationId": "chats.send-multiple-chats-to-category-queue",
-                "description": "Envia em massa conversas para a fila de uma categoria. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. As conversas fechadas da lista ficam de fora, sem erro. Com `is_all_chats=true` e o filtro `user_id` igual ao usuário autenticado, ele fica 5 minutos fora da distribuição automática da fila.",
+                "description": "Envia em massa conversas para a fila de uma categoria. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. As conversas fechadas da lista ficam de fora, sem erro. Com `is_all_chats=true` e o filtro `user_id` igual ao usuário autenticado, ele fica 5 minutos fora da distribuição automática da fila. Usuário com `can_transfer_chats` `false` recebe `403`.",
                 "summary": "Transferir várias para categoria",
                 "tags": [
                     "Ações de conversa"
@@ -1547,7 +1547,7 @@
         "/chats/send-to-ai": {
             "post": {
                 "operationId": "chats.send-to-ai",
-                "description": "Transfere a conversa para atendimento pelo assistente de IA. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\"",
+                "description": "Transfere a conversa para atendimento pelo assistente de IA. Em conversa fechada, responde 400 com a mensagem \"Não é possível executar ações em chats fechados.\" Usuário com `can_transfer_chats` `false` recebe `403`.",
                 "summary": "Enviar para IA",
                 "tags": [
                     "Ações de conversa"
@@ -1578,7 +1578,7 @@
         "/chats/send-multiple-to-ai": {
             "post": {
                 "operationId": "chats.send-multiple-chats-to-ai",
-                "description": "Transfere em massa conversas para atendimento pelo assistente de IA. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. As conversas fechadas da lista ficam de fora, sem erro.",
+                "description": "Transfere em massa conversas para atendimento pelo assistente de IA. Com `is_all_chats=true`, o filtro `opened` é obrigatório — ações em massa só atingem conversas abertas. As conversas fechadas da lista ficam de fora, sem erro. Usuário com `can_transfer_chats` `false` recebe `403`.",
                 "summary": "Enviar várias para IA",
                 "tags": [
                     "Ações de conversa"
@@ -20675,7 +20675,7 @@
             },
             "put": {
                 "operationId": "users.update",
-                "description": "Atualiza os dados do usuário. `can_view_all_departments` (o gerente vê todos os departamentos no monitoramento e nos relatórios) só é gravado quando quem edita é admin ou support; o mesmo vale para `can_access_monitoring` (o atendente acessa o monitoramento), para `can_close_without_ai` (o atendente vê a opção de fechar a conversa sem passar pela IA de encerramento, mesmo quando a configuração `AI_CHAT_CLOSER` mostra a opção só para os outros perfis) e para `sub_channel_ids` (os números de WhatsApp que o usuário pode usar para iniciar conversa; `null` ou lista vazia libera todos); para os demais papéis, os quatro campos são ignorados. Mudar o cargo (`role_id`) para admin, support ou bot só é aceito quando quem edita é admin, support ou bot; reenviar o cargo atual não conta como mudança. Fora disso, retorna `422`. `group_ids` substitui os grupos vinculados; omitido, os vínculos não mudam. Quando `categories` ou `group_ids` é enviado, as categorias dos grupos vinculados sempre entram na lista; sem `categories`, as atuais são mantidas. `category_weights` (lista de `{category_id, distribution_weight, is_backup}`, peso de 1 a 10) muda o peso e a reserva do usuário nas categorias enviadas e só vale junto com `categories` ou `group_ids`; a categoria sem peso na lista mantém o atual, e a que entra sem peso começa com 1. `is_backup` omitido mantém o atual, e a categoria que entra sem ele começa com `false`. O `distribution_weight` do usuário, se enviado, é ignorado. Mudar `status` para `deactivated` encerra as sessões do usuário, exceto quando ele mesmo se desativa. `pause_reason_id` é o motivo da pausa e vale junto com `status: paused`. Quando a empresa tem motivos de pausa e o usuário pausa a si mesmo, o motivo é obrigatório; o tempo por dia de cada motivo vale só para o atendente. O motivo Inatividade, que o sistema cria na primeira pausa automática por inatividade (`AUTO_PAUSE_IDLE_USERS`), não conta para essa regra e não pode ser escolhido. Retorna `422` quando falta o motivo, quando o motivo não existe ou é o Inatividade, quando o atendente já usou o tempo do motivo no dia, quando o motivo vem na pausa de outro usuário ou quando o usuário já está em pausa. A pausa feita por outro usuário fica sem motivo, e `status: paused` sem motivo para quem já está em pausa mantém a pausa.",
+                "description": "Atualiza os dados do usuário. `can_view_all_departments` (o gerente vê todos os departamentos no monitoramento e nos relatórios) só é gravado quando quem edita é admin ou support; o mesmo vale para `can_access_monitoring` (o atendente acessa o monitoramento), para `can_close_without_ai` (o atendente vê a opção de fechar a conversa sem passar pela IA de encerramento, mesmo quando a configuração `AI_CHAT_CLOSER` mostra a opção só para os outros perfis), para `can_transfer_chats` (com `false`, o usuário não transfere nem devolve conversas, só assume para ele mesmo; o padrão é `true`) e para `sub_channel_ids` (os números de WhatsApp que o usuário pode usar para iniciar conversa; `null` ou lista vazia libera todos); para os demais papéis, os cinco campos são ignorados. Mudar o cargo (`role_id`) para admin, support ou bot só é aceito quando quem edita é admin, support ou bot; reenviar o cargo atual não conta como mudança. Fora disso, retorna `422`. `group_ids` substitui os grupos vinculados; omitido, os vínculos não mudam. Quando `categories` ou `group_ids` é enviado, as categorias dos grupos vinculados sempre entram na lista; sem `categories`, as atuais são mantidas. `category_weights` (lista de `{category_id, distribution_weight, is_backup}`, peso de 1 a 10) muda o peso e a reserva do usuário nas categorias enviadas e só vale junto com `categories` ou `group_ids`; a categoria sem peso na lista mantém o atual, e a que entra sem peso começa com 1. `is_backup` omitido mantém o atual, e a categoria que entra sem ele começa com `false`. O `distribution_weight` do usuário, se enviado, é ignorado. Mudar `status` para `deactivated` encerra as sessões do usuário, exceto quando ele mesmo se desativa. `pause_reason_id` é o motivo da pausa e vale junto com `status: paused`. Quando a empresa tem motivos de pausa e o usuário pausa a si mesmo, o motivo é obrigatório; o tempo por dia de cada motivo vale só para o atendente. O motivo Inatividade, que o sistema cria na primeira pausa automática por inatividade (`AUTO_PAUSE_IDLE_USERS`), não conta para essa regra e não pode ser escolhido. Retorna `422` quando falta o motivo, quando o motivo não existe ou é o Inatividade, quando o atendente já usou o tempo do motivo no dia, quando o motivo vem na pausa de outro usuário ou quando o usuário já está em pausa. A pausa feita por outro usuário fica sem motivo, e `status: paused` sem motivo para quem já está em pausa mantém a pausa.",
                 "summary": "Atualizar usuário",
                 "tags": [
                     "Usuários"
@@ -32663,6 +32663,9 @@
                     "can_close_without_ai": {
                         "type": "boolean"
                     },
+                    "can_transfer_chats": {
+                        "type": "boolean"
+                    },
                     "sub_channel_ids": {
                         "type": [
                             "array",
@@ -33151,6 +33154,9 @@
                     "can_close_without_ai": {
                         "type": "string"
                     },
+                    "can_transfer_chats": {
+                        "type": "string"
+                    },
                     "sub_channel_ids": {
                         "type": "string"
                     },
@@ -33186,6 +33192,7 @@
                     "can_view_all_departments",
                     "can_access_monitoring",
                     "can_close_without_ai",
+                    "can_transfer_chats",
                     "sub_channel_ids",
                     "overtime_until"
                 ],
