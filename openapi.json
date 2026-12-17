@@ -12773,6 +12773,10 @@
                                                         ],
                                                         "format": "date-time",
                                                         "description": "Vencimento do lembrete aberto mais próximo das conversas do caso, sem contar os que têm mensagem agendada; `null` sem esse lembrete."
+                                                    },
+                                                    "reminder_note": {
+                                                        "type": "boolean",
+                                                        "description": "`true` quando algum lembrete aberto das conversas do caso tem anotação de andamento."
                                                     }
                                                 },
                                                 "required": [
