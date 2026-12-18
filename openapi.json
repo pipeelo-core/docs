@@ -19500,7 +19500,7 @@
         "/call-numbers": {
             "get": {
                 "operationId": "call-numbers.index",
-                "description": "Retorna os números de voz vinculados às contas do tenant. Cada número traz `rating_scale`, a escala da pesquisa de satisfação pós-ligação: `1-5` (padrão) ou `0-10`. `menu_options` traz o menu da URA: cada opção tem `id`, `type` e `name`. Com ao menos uma opção `type` = `department`, o menu é em árvore: a posição da opção é a tecla (1 a 9), `departments` traz os departamentos dela, na ordem, e a opção `department` traz também `department_id`, com o nome do departamento em `name`. Sem nenhuma, as opções ocupam as teclas seguintes aos departamentos.",
+                "description": "Retorna os números de voz vinculados às contas do tenant. Cada número traz `rating_scale`, a escala da pesquisa de satisfação pós-ligação: `1-5` (padrão) ou `0-10`. `menu_options` traz o menu da URA: cada opção tem `id`, `type` e `name`. Com ao menos uma opção `type` = `department`, o menu é em árvore: a posição da opção é a tecla (1 a 9), `departments` traz os departamentos dela, na ordem, e a opção `department` traz também `department_id`, com o nome do departamento em `name` (vazio quando o departamento foi apagado). A opção `submenu` traz `options`, as opções dele no mesmo formato, em qualquer nível. Sem nenhuma, as opções ocupam as teclas seguintes aos departamentos.",
                 "summary": "Listar números",
                 "tags": [
                     "Números de telefone"
@@ -19564,7 +19564,7 @@
         "/call-numbers/{id}": {
             "put": {
                 "operationId": "call-numbers.update",
-                "description": "Atualiza os departamentos (1 a 9 somando as opções do menu; a ordem define o dígito no menu da URA), `direct_to_queue` (exige exatamente um departamento no estado final), `office_hours_only`, `ring_all` e `default_department_id` (`null` remove; ausente mantém) do número. O DID não é editável. Em números `direct`, as falas não customizadas da URA são regeradas; na Twilio, o Studio Flow é republicado. Em número com menu em árvore, retorna 422 quando `departments` é diferente do salvo (os departamentos são trocados em `menu_options`, no `PUT /call-numbers/audio/{call_number_id}`) ou quando `direct_to_queue` é ativado com o menu tendo mais que 1 departamento.",
+                "description": "Atualiza os departamentos (1 a 9 somando as opções do menu; a ordem define o dígito no menu da URA), `direct_to_queue` (exige exatamente um departamento no estado final), `office_hours_only`, `ring_all` e `default_department_id` (`null` remove; ausente mantém) do número. O DID não é editável. Em números `direct`, as falas não customizadas da URA são regeradas; na Twilio, o Studio Flow é republicado. Em número com menu em árvore, retorna 422 quando `departments` é diferente do salvo (os departamentos são trocados em `menu_options`, no `PUT /call-numbers/audio/{call_number_id}`) ou quando `direct_to_queue` é ativado com o menu tendo mais que 1 departamento. Em número com `submenu` no menu, retorna 422 quando `default_department_id` é `null`.",
                 "summary": "Atualizar número",
                 "tags": [
                     "Números de telefone"
@@ -19755,7 +19755,7 @@
         "/call-numbers/audio/{callNumberId}": {
             "get": {
                 "operationId": "callNumber.audio",
-                "description": "Retorna os clipes de áudio da URA (saudação, menu, voicemail, fechado, pergunta da pesquisa de satisfação, mensagem final, os avisos por departamento e as opções do menu) do número, com o texto editável, se está customizado, o status de geração e uma URL temporária de pré-escuta. Avisos (`type` = `notice`) trazem `department_id`, `active` e `end_call`. Opções do menu (`type` = `option`) trazem `menu_option_id`, o id da opção em `menu_options` do número. A pergunta da pesquisa (`type` = `survey`) e a mensagem final (`type` = `farewell`) existem só em números `direct` e nascem desligadas (`active` = `false`). Números Twilio têm apenas o clipe `closed`, falado por síntese em tempo real (sem áudio gerado).",
+                "description": "Retorna os clipes de áudio da URA (saudação, menu, voicemail, fechado, pergunta da pesquisa de satisfação, mensagem final, os avisos por departamento e as opções do menu) do número, com o texto editável, se está customizado, o status de geração e uma URL temporária de pré-escuta. Avisos (`type` = `notice`) trazem `department_id`, `active` e `end_call`. Opções do menu (`type` = `option`) trazem `menu_option_id`, o id da opção `message` ou `submenu` em `menu_options` do número, em qualquer nível. A pergunta da pesquisa (`type` = `survey`) e a mensagem final (`type` = `farewell`) existem só em números `direct` e nascem desligadas (`active` = `false`). Números Twilio têm apenas o clipe `closed`, falado por síntese em tempo real (sem áudio gerado).",
                 "summary": "Listar áudios da URA",
                 "tags": [
                     "Números de telefone"
@@ -19791,7 +19791,7 @@
             },
             "put": {
                 "operationId": "callNumber.updateAudio",
-                "description": "Reescreve os textos da URA do número (`welcome`, `menu`, `voicemail`, `closed`, `survey`, `farewell`), os avisos por departamento (`notices`: `department_id`, `text`, `active`, `end_call`) e as opções do menu (`options`: lista inteira, na ordem das teclas, com `id` UUID gerado pelo cliente, `name` — frase do menu — e `text` — o que a URA fala). O aviso toca logo após a escolha do departamento na URA direct; com `end_call` a ligação é encerrada com status `notice`, senão segue para o atendimento. As opções ocupam as teclas seguintes aos departamentos (até 9 teclas no total); a tecla toca o áudio da opção e encerra a ligação com status `notice`. Opção fora da lista enviada é removida; o menu automático é refeito. O menu também pode ser enviado em árvore (`menu_options`: lista inteira, na ordem das teclas, de 1 a 9 opções), só em números `direct` com a fila direta desligada. Cada opção tem `id` (UUID gerado pelo cliente) e `type`: `message` leva `name` e `text` (ausente mantém o texto salvo; obrigatório em opção nova); `department` leva `department_id` e não tem áudio próprio. A árvore precisa de ao menos 1 departamento, sem repetir `id` nem departamento, e os `departments` do número passam a ser os dela. Em número com árvore, `options` segue aceito: o `id` que já existe mantém o tipo, `name` e `text` de um departamento são ignorados, e a lista sem nenhum departamento é recusada. Com `menu_options` e `options` juntos, vale `menu_options`. Menu inválido retorna 422 e nada do envio é salvo. Os textos enviados são marcados como customizados e, em números direct, reenfileiram a geração do áudio pela síntese de voz. `survey_active` e `farewell_active` ligam ou desligam a pergunta da pesquisa de satisfação e a mensagem final. `rating_scale` (`1-5` ou `0-10`) troca a escala da pesquisa: a pergunta não customizada passa a citar a escala nova e fica sem áudio (`pending`) até a voz nova ficar pronta; o texto customizado não muda. Com `rating_scale` e `survey` juntos, vale o texto enviado. Retorna os clipes atualizados.",
+                "description": "Reescreve os textos da URA do número (`welcome`, `menu`, `voicemail`, `closed`, `survey`, `farewell`), os avisos por departamento (`notices`: `department_id`, `text`, `active`, `end_call`; aceitos para os departamentos do menu, em qualquer nível, e para o `default_department_id`) e as opções do menu (`options`: lista inteira, na ordem das teclas, com `id` UUID gerado pelo cliente, `name` — frase do menu — e `text` — o que a URA fala). O aviso toca logo após a escolha do departamento na URA direct; com `end_call` a ligação é encerrada com status `notice`, senão segue para o atendimento. As opções ocupam as teclas seguintes aos departamentos (até 9 teclas no total); a tecla toca o áudio da opção e encerra a ligação com status `notice`. Opção fora da lista enviada é removida; o menu automático é refeito. O menu também pode ser enviado em árvore (`menu_options`: lista inteira, na ordem das teclas, de 1 a 9 opções), só em números `direct` com a fila direta desligada. Cada opção tem `id` (UUID gerado pelo cliente) e `type`: `message` leva `name` e `text` (ausente mantém o texto salvo; obrigatório em opção nova); `department` leva `department_id` e não tem áudio próprio; `submenu` leva `name` (frase do menu), `options` (as opções dele, de 1 a 9, no mesmo formato e na ordem das teclas) e `text` opcional (o áudio do submenu; ausente mantém o salvo; sem texto, a URA fala as frases das opções dele, como no menu principal). Na ligação, a tecla do `submenu` toca o áudio dele, `*` volta um nível e o `department` de um departamento apagado leva ao `default_department_id`. A árvore tem até 5 níveis, contando o menu principal, até 9 opções por menu e 200 nós no total. Nenhum `id` se repete na árvore; o menu principal precisa de ao menos 1 departamento, sem repetir departamento, e os `departments` do número passam a ser os do menu principal. Árvore com `submenu` exige `default_department_id` no número. Quando a ordem das teclas de um menu muda, o áudio dele volta a `pending` até a voz nova ficar pronta. O `id` que troca de tipo entre `message` e `submenu` vale como opção nova: o áudio antigo é descartado (`pending`, sem áudio), a `message` exige `text` e o `submenu` sem `text` fala as frases das opções dele. Em número com árvore, `options` segue aceito: o `id` que já existe mantém o tipo, `name` e `text` de um departamento ou de um `submenu` são ignorados (o submenu fica com as opções dele), o `id` que não vem é apagado com as opções dele, e a lista sem nenhum departamento é recusada. Com `menu_options` e `options` juntos, vale `menu_options`. Menu inválido retorna 422 e nada do envio é salvo. Os textos enviados são marcados como customizados e, em números direct, reenfileiram a geração do áudio pela síntese de voz. `survey_active` e `farewell_active` ligam ou desligam a pergunta da pesquisa de satisfação e a mensagem final. `rating_scale` (`1-5` ou `0-10`) troca a escala da pesquisa: a pergunta não customizada passa a citar a escala nova e fica sem áudio (`pending`) até a voz nova ficar pronta; o texto customizado não muda. Com `rating_scale` e `survey` juntos, vale o texto enviado. Retorna os clipes atualizados.",
                 "summary": "Editar textos da URA",
                 "tags": [
                     "Números de telefone"
@@ -31619,6 +31619,178 @@
                                         "null"
                                     ],
                                     "format": "uuid"
+                                },
+                                "options": {
+                                    "type": [
+                                        "array",
+                                        "null"
+                                    ],
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "format": "uuid"
+                                            },
+                                            "type": {
+                                                "type": "string"
+                                            },
+                                            "name": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 200
+                                            },
+                                            "text": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 1000
+                                            },
+                                            "department_id": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "format": "uuid"
+                                            },
+                                            "options": {
+                                                "type": [
+                                                    "array",
+                                                    "null"
+                                                ],
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string",
+                                                            "format": "uuid"
+                                                        },
+                                                        "type": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "maxLength": 200
+                                                        },
+                                                        "text": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "maxLength": 1000
+                                                        },
+                                                        "department_id": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "format": "uuid"
+                                                        },
+                                                        "options": {
+                                                            "type": [
+                                                                "array",
+                                                                "null"
+                                                            ],
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "string",
+                                                                        "format": "uuid"
+                                                                    },
+                                                                    "type": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "maxLength": 200
+                                                                    },
+                                                                    "text": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "maxLength": 1000
+                                                                    },
+                                                                    "department_id": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "format": "uuid"
+                                                                    },
+                                                                    "options": {
+                                                                        "type": [
+                                                                            "array",
+                                                                            "null"
+                                                                        ],
+                                                                        "items": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "id": {
+                                                                                    "type": "string",
+                                                                                    "format": "uuid"
+                                                                                },
+                                                                                "type": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "name": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ],
+                                                                                    "maxLength": 200
+                                                                                },
+                                                                                "text": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ],
+                                                                                    "maxLength": 1000
+                                                                                },
+                                                                                "department_id": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ],
+                                                                                    "format": "uuid"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "id",
+                                                                                "type"
+                                                                            ]
+                                                                        }
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "type"
+                                                                ]
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "type"
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "type"
+                                        ]
+                                    }
                                 }
                             },
                             "required": [
