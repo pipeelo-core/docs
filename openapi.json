@@ -19500,7 +19500,7 @@
         "/call-numbers": {
             "get": {
                 "operationId": "call-numbers.index",
-                "description": "Retorna os números de voz vinculados às contas do tenant. Cada número traz `rating_scale`, a escala da pesquisa de satisfação pós-ligação: `1-5` (padrão) ou `0-10`.",
+                "description": "Retorna os números de voz vinculados às contas do tenant. Cada número traz `rating_scale`, a escala da pesquisa de satisfação pós-ligação: `1-5` (padrão) ou `0-10`. `menu_options` traz o menu da URA: cada opção tem `id`, `type` e `name`. Com ao menos uma opção `type` = `department`, o menu é em árvore: a posição da opção é a tecla (1 a 9), `departments` traz os departamentos dela, na ordem, e a opção `department` traz também `department_id`, com o nome do departamento em `name`. Sem nenhuma, as opções ocupam as teclas seguintes aos departamentos.",
                 "summary": "Listar números",
                 "tags": [
                     "Números de telefone"
@@ -19564,7 +19564,7 @@
         "/call-numbers/{id}": {
             "put": {
                 "operationId": "call-numbers.update",
-                "description": "Atualiza os departamentos (1 a 9 somando as opções do menu; a ordem define o dígito no menu da URA), `direct_to_queue` (exige exatamente um departamento no estado final), `office_hours_only`, `ring_all` e `default_department_id` (`null` remove; ausente mantém) do número. O DID não é editável. Em números `direct`, as falas não customizadas da URA são regeradas; na Twilio, o Studio Flow é republicado.",
+                "description": "Atualiza os departamentos (1 a 9 somando as opções do menu; a ordem define o dígito no menu da URA), `direct_to_queue` (exige exatamente um departamento no estado final), `office_hours_only`, `ring_all` e `default_department_id` (`null` remove; ausente mantém) do número. O DID não é editável. Em números `direct`, as falas não customizadas da URA são regeradas; na Twilio, o Studio Flow é republicado. Em número com menu em árvore, retorna 422 quando `departments` é diferente do salvo (os departamentos são trocados em `menu_options`, no `PUT /call-numbers/audio/{call_number_id}`) ou quando `direct_to_queue` é ativado com o menu tendo mais que 1 departamento.",
                 "summary": "Atualizar número",
                 "tags": [
                     "Números de telefone"
@@ -19637,7 +19637,7 @@
         "/call-numbers/direct/{id}": {
             "put": {
                 "operationId": "callNumber.direct",
-                "description": "Ativa ou desativa a fila direta do número: a chamada entra direto na fila do departamento, sem saudação nem menu. Exige exatamente um departamento. Na Twilio, republica o Studio Flow do número. Atalho para o campo `direct_to_queue` de `PUT /call-numbers/{call_number}`.",
+                "description": "Ativa ou desativa a fila direta do número: a chamada entra direto na fila do departamento, sem saudação nem menu. Exige exatamente um departamento e, em número com menu em árvore, que ele seja a única opção do menu. Na Twilio, republica o Studio Flow do número. Atalho para o campo `direct_to_queue` de `PUT /call-numbers/{call_number}`.",
                 "summary": "Ativar/desativar fila direta",
                 "tags": [
                     "Números de telefone"
@@ -19791,7 +19791,7 @@
             },
             "put": {
                 "operationId": "callNumber.updateAudio",
-                "description": "Reescreve os textos da URA do número (`welcome`, `menu`, `voicemail`, `closed`, `survey`, `farewell`), os avisos por departamento (`notices`: `department_id`, `text`, `active`, `end_call`) e as opções do menu (`options`: lista inteira, na ordem das teclas, com `id` UUID gerado pelo cliente, `name` — frase do menu — e `text` — o que a URA fala). O aviso toca logo após a escolha do departamento na URA direct; com `end_call` a ligação é encerrada com status `notice`, senão segue para o atendimento. As opções ocupam as teclas seguintes aos departamentos (até 9 teclas no total); a tecla toca o áudio da opção e encerra a ligação com status `notice`. Opção fora da lista enviada é removida; o menu automático é refeito. Os textos enviados são marcados como customizados e, em números direct, reenfileiram a geração do áudio pela síntese de voz. `survey_active` e `farewell_active` ligam ou desligam a pergunta da pesquisa de satisfação e a mensagem final. `rating_scale` (`1-5` ou `0-10`) troca a escala da pesquisa: a pergunta não customizada passa a citar a escala nova e fica sem áudio (`pending`) até a voz nova ficar pronta; o texto customizado não muda. Com `rating_scale` e `survey` juntos, vale o texto enviado. Retorna os clipes atualizados.",
+                "description": "Reescreve os textos da URA do número (`welcome`, `menu`, `voicemail`, `closed`, `survey`, `farewell`), os avisos por departamento (`notices`: `department_id`, `text`, `active`, `end_call`) e as opções do menu (`options`: lista inteira, na ordem das teclas, com `id` UUID gerado pelo cliente, `name` — frase do menu — e `text` — o que a URA fala). O aviso toca logo após a escolha do departamento na URA direct; com `end_call` a ligação é encerrada com status `notice`, senão segue para o atendimento. As opções ocupam as teclas seguintes aos departamentos (até 9 teclas no total); a tecla toca o áudio da opção e encerra a ligação com status `notice`. Opção fora da lista enviada é removida; o menu automático é refeito. O menu também pode ser enviado em árvore (`menu_options`: lista inteira, na ordem das teclas, de 1 a 9 opções), só em números `direct` com a fila direta desligada. Cada opção tem `id` (UUID gerado pelo cliente) e `type`: `message` leva `name` e `text` (ausente mantém o texto salvo; obrigatório em opção nova); `department` leva `department_id` e não tem áudio próprio. A árvore precisa de ao menos 1 departamento, sem repetir `id` nem departamento, e os `departments` do número passam a ser os dela. Em número com árvore, `options` segue aceito: o `id` que já existe mantém o tipo, `name` e `text` de um departamento são ignorados, e a lista sem nenhum departamento é recusada. Com `menu_options` e `options` juntos, vale `menu_options`. Menu inválido retorna 422 e nada do envio é salvo. Os textos enviados são marcados como customizados e, em números direct, reenfileiram a geração do áudio pela síntese de voz. `survey_active` e `farewell_active` ligam ou desligam a pergunta da pesquisa de satisfação e a mensagem final. `rating_scale` (`1-5` ou `0-10`) troca a escala da pesquisa: a pergunta não customizada passa a citar a escala nova e fica sem áudio (`pending`) até a voz nova ficar pronta; o texto customizado não muda. Com `rating_scale` e `survey` juntos, vale o texto enviado. Retorna os clipes atualizados.",
                 "summary": "Editar textos da URA",
                 "tags": [
                     "Números de telefone"
@@ -21733,7 +21733,7 @@
         "/whatsapp-cloud": {
             "get": {
                 "operationId": "whatsapp-cloud.index",
-                "description": "Retorna os canais WhatsApp Cloud conectados, ordenados por nome. Canal sem nome não traz o campo `name`. O campo `status` indica se o canal está `active`, `pending` (aguardando a Meta concluir a ativação do número) ou `action_required` (a Meta não confirmou a verificação do número e é preciso verificar novamente). `pending_name` traz um nome de exibição que a Meta aprovou mas ainda não aplicou ao número — use `POST /whatsapp-cloud/register/{id}` para aplicá-lo.",
+                "description": "Retorna os canais WhatsApp Cloud conectados, ordenados por nome. Canal sem nome não traz o campo `name`. O campo `status` indica se o canal está `active`, `pending` (aguardando a Meta concluir a ativação do número) ou `action_required` (a Meta não confirmou a verificação do número e é preciso verificar novamente). `pending_name` traz um nome de exibição que a Meta aprovou mas ainda não aplicou ao número — use `POST /whatsapp-cloud/register/{id}` para aplicá-lo. `refused_users` traz as últimas 20 pessoas ignoradas por `is_restricted` nos últimos 30 dias; `id` vem nulo quando o WhatsApp oculta o número.",
                 "summary": "Listar canais WhatsApp Cloud",
                 "tags": [
                     "WhatsApp Cloud"
@@ -21797,7 +21797,7 @@
         "/whatsapp-cloud/{id}": {
             "put": {
                 "operationId": "whatsapp-cloud.update",
-                "description": "Atualiza nome, categoria e assistente de IA do canal. Envie `name` vazio ou `null` para tirar o nome: as telas dos atendentes passam a mostrar o número do canal. Use `is_default` para definir o canal como padrão do tenant, removendo o padrão dos outros canais WhatsApp. Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA, sem mensagem de encerramento e sem a IA de encerramento.",
+                "description": "Atualiza nome, categoria e assistente de IA do canal. Envie `name` vazio ou `null` para tirar o nome: as telas dos atendentes passam a mostrar o número do canal. Use `is_default` para definir o canal como padrão do tenant, removendo o padrão dos outros canais WhatsApp. Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA, sem mensagem de encerramento e sem a IA de encerramento. Com `is_restricted` ligado, só os números em `allowed_users` são atendidos (dígitos com o código do país, com ou sem o 9º dígito); mensagens de outras pessoas são ignoradas, sem criar cliente ou conversa e sem resposta. Esses dois campos só são alterados por administrador ou suporte; para outros perfis são ignorados.",
                 "summary": "Atualizar canal WhatsApp Cloud",
                 "tags": [
                     "WhatsApp Cloud"
@@ -21870,7 +21870,7 @@
         "/whatsapp-official": {
             "get": {
                 "operationId": "whatsapp-official.index",
-                "description": "Retorna a lista paginada dos canais conectados via API oficial do WhatsApp.",
+                "description": "Retorna a lista paginada dos canais conectados via API oficial do WhatsApp. `refusedUsers` traz as últimas 20 pessoas ignoradas por `isRestricted` nos últimos 30 dias; `id` vem nulo quando o WhatsApp oculta o número.",
                 "summary": "Listar canais WhatsApp Official",
                 "tags": [
                     "WhatsApp Official"
@@ -22032,7 +22032,7 @@
         "/whatsapp-official/{id}": {
             "put": {
                 "operationId": "whatsapp-official.update",
-                "description": "Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA, sem mensagem de encerramento e sem a IA de encerramento.",
+                "description": "Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA, sem mensagem de encerramento e sem a IA de encerramento. Com `is_restricted` ligado, só os números em `allowed_users` são atendidos (dígitos com o código do país, com ou sem o 9º dígito); mensagens de outras pessoas são ignoradas, sem criar cliente ou conversa e sem resposta. Esses dois campos só são alterados por administrador ou suporte; para outros perfis são ignorados.",
                 "summary": "Atualizar canal WhatsApp Official",
                 "tags": [
                     "WhatsApp Official"
@@ -31586,6 +31586,46 @@
                         },
                         "maxItems": 9,
                         "uniqueItems": true
+                    },
+                    "menu_options": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                },
+                                "type": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 200
+                                },
+                                "text": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 1000
+                                },
+                                "department_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "format": "uuid"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "type"
+                            ]
+                        }
                     }
                 },
                 "title": "UpdateCallNumberAudioRequest"
@@ -33033,6 +33073,29 @@
                     },
                     "is_internal": {
                         "type": "boolean"
+                    },
+                    "is_restricted": {
+                        "type": "boolean"
+                    },
+                    "allowed_users": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "maxLength": 255
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name"
+                            ]
+                        },
+                        "uniqueItems": true
                     }
                 },
                 "title": "UpdateWhatsAppOfficialRequest"
@@ -33055,6 +33118,29 @@
                     },
                     "is_internal": {
                         "type": "boolean"
+                    },
+                    "is_restricted": {
+                        "type": "boolean"
+                    },
+                    "allowed_users": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "maxLength": 255
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name"
+                            ]
+                        },
+                        "uniqueItems": true
                     },
                     "category_id": {
                         "type": [
@@ -33574,6 +33660,21 @@
                     },
                     "token": {
                         "type": "string"
+                    },
+                    "is_restricted": {
+                        "type": "boolean"
+                    },
+                    "allowed_users": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "refused_users": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 },
                 "title": "WhatsappCloudData"
@@ -33616,6 +33717,21 @@
                     },
                     "isInternal": {
                         "type": "boolean"
+                    },
+                    "isRestricted": {
+                        "type": "boolean"
+                    },
+                    "allowedUsers": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "refusedUsers": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 },
                 "title": "WhatsappOfficialData"
