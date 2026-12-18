@@ -5112,7 +5112,7 @@
         "/chats": {
             "get": {
                 "operationId": "chat.index",
-                "description": "Retorna a lista paginada de conversas do tenant, da mais recente para a mais antiga. A resposta não traz `total`/`last_page` — use `next_page_url` para saber se há próxima página. Combine os filtros de estado, canal, atendente e período conforme necessário — com `search` por protocolo, os demais filtros são ignorados, inclusive `department_ids`; por telefone ou nome eles se aplicam, e nome só é aceito com `filters=opened` (fora dele, 422). Com `orderby` de mensagem (`newest-message`/`oldest-message`), o filtro `opened` é obrigatório. Os filtros `message` e `message_template_id` também exigem `opened` (fora dele, 422); `notifier_id` fora dele exige período de até 7 dias. Cada item traz `category_id` só quando tem departamento, `queued_at` só quando está na fila e `closed_by` (`id` e `name`) só quando a conversa tem quem a fechou, inclusive usuário removido.",
+                "description": "Retorna a lista paginada de conversas do tenant, da mais recente para a mais antiga. A resposta não traz `total`/`last_page` — use `next_page_url` para saber se há próxima página. Combine os filtros de estado, canal, atendente e período conforme necessário — com `search` por protocolo, os demais filtros são ignorados, inclusive `department_ids`; por telefone ou nome eles se aplicam, e nome só é aceito com `filters=opened` (fora dele, 422). Com `orderby` de mensagem (`newest-message`/`oldest-message`), o filtro `opened` é obrigatório. Os filtros `message` e `message_template_id` também exigem `opened` (fora dele, 422); `notifier_id` fora dele exige período de até 7 dias. Cada item traz `category_id` só quando tem departamento, `queued_at` só quando está na fila e `closed_by` (`id` e `name`) só quando a conversa tem quem a fechou, inclusive usuário removido. Conversas invisíveis só aparecem com `invisible=1`, inclusive na busca.",
                 "summary": "Listar conversas",
                 "tags": [
                     "Conversas"
@@ -5339,6 +5339,14 @@
                         "name": "without_bot",
                         "in": "query",
                         "description": "Oculta as conversas do usuário bot (agente de IA); conversas na fila continuam.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "invisible",
+                        "in": "query",
+                        "description": "Somente conversas invisíveis: as criadas por notificador com `metadata.invisible_chats` que o cliente ainda não respondeu e que não foram para um departamento ou atendente. Sem ele, elas ficam de fora.",
                         "schema": {
                             "type": "boolean"
                         }
@@ -6097,6 +6105,14 @@
                         "schema": {
                             "type": "boolean"
                         }
+                    },
+                    {
+                        "name": "invisible",
+                        "in": "query",
+                        "description": "Somente conversas invisíveis: as criadas por notificador com `metadata.invisible_chats` que o cliente ainda não respondeu e que não foram para um departamento ou atendente. Sem ele, elas ficam de fora.",
+                        "schema": {
+                            "type": "boolean"
+                        }
                     }
                 ],
                 "responses": {
@@ -6130,7 +6146,7 @@
         "/chats/amount-by-channel": {
             "get": {
                 "operationId": "chats.amount-by-channel",
-                "description": "Retorna a quantidade de conversas por canal no período, com o detalhamento por subcanal (conta conectada) aninhado em cada canal. No WhatsApp Cloud sem nome, o `name` do subcanal traz o número. O período é obrigatório e limitado a 90 dias.",
+                "description": "Retorna a quantidade de conversas por canal no período, com o detalhamento por subcanal (conta conectada) aninhado em cada canal. No WhatsApp Cloud sem nome, o `name` do subcanal traz o número. O período é obrigatório e limitado a 90 dias. Conta também as conversas invisíveis.",
                 "summary": "Contar conversas por canal",
                 "tags": [
                     "Conversas"
@@ -6298,7 +6314,7 @@
         "/chats/counters/{userId}": {
             "get": {
                 "operationId": "chats.counters",
-                "description": "Retorna contadores do dia: conversas encerradas, aguardando na fila e se há conversa arquivada com mensagem nova do cliente (sempre `false` quando o desarquivamento automático está ativo). Traz também `archived_total`, as conversas abertas arquivadas, e `archived_pending`, quantas delas aguardam resposta — os mesmos números de `GET /chats/amount` com `archived=1` e `filters=opened` ou `filters=opened,pending`; com o arquivamento desligado, os dois vêm `0`. Sem `user_id`, os contadores são do tenant. `queue_category_ids` diz de quais departamentos é o `waiting_in_queue` (`null` = todos do tenant), para somar o `waiting_by_category` do evento `chat-counters-changed`; `counted_at` é o momento da contagem, para comparar com o `at` dos eventos.",
+                "description": "Retorna contadores do dia: conversas encerradas (sem as invisíveis), aguardando na fila e se há conversa arquivada com mensagem nova do cliente (sempre `false` quando o desarquivamento automático está ativo). Traz também `archived_total`, as conversas abertas arquivadas, e `archived_pending`, quantas delas aguardam resposta — os mesmos números de `GET /chats/amount` com `archived=1` e `filters=opened` ou `filters=opened,pending`; com o arquivamento desligado, os dois vêm `0`. Sem `user_id`, os contadores são do tenant. `queue_category_ids` diz de quais departamentos é o `waiting_in_queue` (`null` = todos do tenant), para somar o `waiting_by_category` do evento `chat-counters-changed`; `counted_at` é o momento da contagem, para comparar com o `at` dos eventos.",
                 "summary": "Consultar contadores de conversas",
                 "tags": [
                     "Conversas"
@@ -11843,7 +11859,7 @@
         "/monitoring/overview": {
             "get": {
                 "operationId": "monitoring.overview",
-                "description": "Retorna os contadores atuais de conversas abertas: total, em atendimento pela IA, em atendimento humano e aguardando na fila.",
+                "description": "Retorna os contadores atuais de conversas abertas: total, em atendimento pela IA, em atendimento humano e aguardando na fila. `total` e `bot` não contam conversas invisíveis.",
                 "summary": "Consultar painel em tempo real",
                 "tags": [
                     "Monitoramento"
@@ -11892,7 +11908,7 @@
         "/monitoring/users-open-chats": {
             "get": {
                 "operationId": "monitoring.users-open-chats",
-                "description": "Retorna os atendentes que têm conversas abertas no momento, com o status atual, a quantidade de conversas e os departamentos do atendente. O agente de IA não entra na lista.",
+                "description": "Retorna os atendentes que têm conversas abertas no momento, com o status atual, a quantidade de conversas e os departamentos do atendente. O agente de IA não entra na lista, e conversas invisíveis não contam.",
                 "summary": "Consultar atendentes com conversas abertas",
                 "tags": [
                     "Monitoramento"
@@ -18712,7 +18728,7 @@
             },
             "post": {
                 "operationId": "notifier.store",
-                "description": "Cria um notificador. `dispatch_config.message_channel` aceita `WHATSAPP_OFFICIAL` (padrão), `WHATSAPP_CLOUD` ou `WHATSAPP_GO`. No `WHATSAPP_GO` não há template: `dispatch_config.message` traz o texto do aviso, com as variáveis do adapter no formato `{{name}}`, e `dispatch_config.sub_channel_id` indica a conexão do Go; os dois são obrigatórios nesse canal. No Go, `send_pix_button` e `send_boleto_button` do `fetch_config` mandam o código PIX e a linha digitável em mensagens separadas, logo depois do aviso, e a fatura sem os dois vai só com o texto. `dispatch_config.goal_name` (até 255 caracteres) e `dispatch_config.goal_description` definem o objetivo opcional do notificador, que a IA da Análise julga quando a conversa fecha; só um dos dois → 422. `fetch_interval_hours` liga a busca com intervalo, só nos adaptadores com `supports_fetch_interval` em `GET /notifier/adapters`: o notificador busca e envia a cada N horas, de `dispatch_at` até `dispatch_until` (HH:MM, padrão 20:00), nos dias de `dispatch_days`. A regra pede N de 2 ou mais, `fetch_config.cooldown_days` de 1 ou mais e `dispatch_at` antes de `dispatch_until`; fora dela → 422. `fetch_interval_hours` 0 volta para a busca diária. No `made4graph-offline`, `fetch_config.min_hours` abaixo de 13 → 422, porque a CPE pode levar até 12 h para falar com o ACS. No `hubsoft-contrato`, `fetch_config.upgrade_plan_ids` leva pares `plano atual:plano acima` com IDs numéricos separados por vírgula, como `694:712, 699:720`, e é obrigatório quando `upgrade_plan` ou `upgrade_no_loyalty_price` está mapeada (no Go, as variáveis são as do texto de `dispatch_config.message`); fora do formato ou faltando → 422. `date_field` `suspensao` com `upgrade_plan_ids` ou com `no_loyalty_price`, `upgrade_plan` ou `upgrade_no_loyalty_price` mapeada → 422. `metadata.skip_holidays` (booleano, padrão desligado) segura o envio nos feriados sem setor, e as pendências saem no próximo dia de envio; valor não booleano → 422. `metadata.excluded_os_types` (lista de textos, padrão vazio) traz as descrições dos tipos de OS que não recebem o envio de `POST /notifier/dispatch-mk/{notifierId}`: vale o texto inteiro, sem diferenciar maiúsculas, acentos e espaços repetidos; valor que não é lista ou item vazio → 422.",
+                "description": "Cria um notificador. `dispatch_config.message_channel` aceita `WHATSAPP_OFFICIAL` (padrão), `WHATSAPP_CLOUD` ou `WHATSAPP_GO`. No `WHATSAPP_GO` não há template: `dispatch_config.message` traz o texto do aviso, com as variáveis do adapter no formato `{{name}}`, e `dispatch_config.sub_channel_id` indica a conexão do Go; os dois são obrigatórios nesse canal. No Go, `send_pix_button` e `send_boleto_button` do `fetch_config` mandam o código PIX e a linha digitável em mensagens separadas, logo depois do aviso, e a fatura sem os dois vai só com o texto. `dispatch_config.goal_name` (até 255 caracteres) e `dispatch_config.goal_description` definem o objetivo opcional do notificador, que a IA da Análise julga quando a conversa fecha; só um dos dois → 422. `fetch_interval_hours` liga a busca com intervalo, só nos adaptadores com `supports_fetch_interval` em `GET /notifier/adapters`: o notificador busca e envia a cada N horas, de `dispatch_at` até `dispatch_until` (HH:MM, padrão 20:00), nos dias de `dispatch_days`. A regra pede N de 2 ou mais, `fetch_config.cooldown_days` de 1 ou mais e `dispatch_at` antes de `dispatch_until`; fora dela → 422. `fetch_interval_hours` 0 volta para a busca diária. No `made4graph-offline`, `fetch_config.min_hours` abaixo de 13 → 422, porque a CPE pode levar até 12 h para falar com o ACS. No `hubsoft-contrato`, `fetch_config.upgrade_plan_ids` leva pares `plano atual:plano acima` com IDs numéricos separados por vírgula, como `694:712, 699:720`, e é obrigatório quando `upgrade_plan` ou `upgrade_no_loyalty_price` está mapeada (no Go, as variáveis são as do texto de `dispatch_config.message`); fora do formato ou faltando → 422. `date_field` `suspensao` com `upgrade_plan_ids` ou com `no_loyalty_price`, `upgrade_plan` ou `upgrade_no_loyalty_price` mapeada → 422. `metadata.skip_holidays` (booleano, padrão desligado) segura o envio nos feriados sem setor, e as pendências saem no próximo dia de envio; valor não booleano → 422. `metadata.excluded_os_types` (lista de textos, padrão vazio) traz as descrições dos tipos de OS que não recebem o envio de `POST /notifier/dispatch-mk/{notifierId}`: vale o texto inteiro, sem diferenciar maiúsculas, acentos e espaços repetidos; valor que não é lista ou item vazio → 422. `metadata.invisible_chats` (booleano, padrão desligado) cria a conversa do envio invisível quando ela sai sem departamento (com departamento, de `dispatch_config.category_id` ou do atendente, nasce visível): ela fica fora das listas, dos contadores e do monitoramento até a primeira mensagem do cliente ou até ir para um departamento ou atendente, e aparece em `GET /chats` com `invisible=1`; a conversa aberta que o envio reaproveita continua como está; valor não booleano → 422.",
                 "summary": "Criar notificador",
                 "tags": [
                     "Notificadores"
@@ -18782,7 +18798,7 @@
             },
             "put": {
                 "operationId": "notifier.update",
-                "description": "Atualiza um notificador com as mesmas regras de canal e de objetivo de `POST /notifier`: no `WHATSAPP_GO`, `dispatch_config.message` e `dispatch_config.sub_channel_id` são obrigatórios. O `dispatch_config` enviado troca o atual inteiro, com o objetivo junto. Enquanto a busca do notificador roda ou há notificações aguardando envio, só passa a chamada que traz apenas `enabled` (ligar ou desligar); com qualquer outro campo, responde 409. `fetch_interval_hours`, `dispatch_until`, o `fetch_config.min_hours` do `made4graph-offline` e o `upgrade_plan_ids` e o `date_field` do `hubsoft-contrato` seguem as regras de `POST /notifier`, conferidas no estado final (o que vem na chamada mais o que já está salvo); a chamada que traz só `enabled` não confere as regras. Trocar para um adaptador sem intervalo exige `fetch_interval_hours` 0. `metadata.excluded_os_types` segue a regra de `POST /notifier`, e `[]` limpa a lista; as outras chaves do `metadata` não mudam.",
+                "description": "Atualiza um notificador com as mesmas regras de canal e de objetivo de `POST /notifier`: no `WHATSAPP_GO`, `dispatch_config.message` e `dispatch_config.sub_channel_id` são obrigatórios. O `dispatch_config` enviado troca o atual inteiro, com o objetivo junto. Enquanto a busca do notificador roda ou há notificações aguardando envio, só passa a chamada que traz apenas `enabled` (ligar ou desligar); com qualquer outro campo, responde 409. `fetch_interval_hours`, `dispatch_until`, o `fetch_config.min_hours` do `made4graph-offline` e o `upgrade_plan_ids` e o `date_field` do `hubsoft-contrato` seguem as regras de `POST /notifier`, conferidas no estado final (o que vem na chamada mais o que já está salvo); a chamada que traz só `enabled` não confere as regras. Trocar para um adaptador sem intervalo exige `fetch_interval_hours` 0. `metadata.excluded_os_types` segue a regra de `POST /notifier`, e `[]` limpa a lista; `metadata.invisible_chats` segue a regra de `POST /notifier` e vale para as conversas criadas depois; as outras chaves do `metadata` não mudam.",
                 "summary": "Atualizar notificador",
                 "tags": [
                     "Notificadores"
@@ -24802,6 +24818,9 @@
                     },
                     "lastMessageDisableMessage": {
                         "type": "integer"
+                    },
+                    "is_invisible": {
+                        "type": "boolean"
                     }
                 },
                 "title": "ChatData"
