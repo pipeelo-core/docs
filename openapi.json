@@ -19933,7 +19933,7 @@
         "/telegram/{id}": {
             "put": {
                 "operationId": "telegram.update",
-                "description": "Atualiza nome, categoria e assistente de IA do bot. Informar `token` rotaciona o token do mesmo bot e reconfigura o webhook. Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA, sem mensagem de encerramento e sem a IA de encerramento.",
+                "description": "Atualiza nome, categoria e assistente de IA do bot. Informar `token` rotaciona o token do mesmo bot e reconfigura o webhook. Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA, sem mensagem de encerramento e sem a IA de encerramento. Com `is_restricted` ligado, só os IDs do Telegram em `allowed_users` são atendidos; os demais recebem apenas um aviso com o próprio ID. Esses dois campos só são alterados por administrador ou suporte; para outros perfis são ignorados.",
                 "summary": "Atualizar bot do Telegram",
                 "tags": [
                     "Telegram"
@@ -31111,6 +31111,15 @@
                     },
                     "is_internal": {
                         "type": "boolean"
+                    },
+                    "is_restricted": {
+                        "type": "boolean"
+                    },
+                    "allowed_users": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 },
                 "title": "TelegramBotData"
@@ -32623,6 +32632,29 @@
                     },
                     "is_internal": {
                         "type": "boolean"
+                    },
+                    "is_restricted": {
+                        "type": "boolean"
+                    },
+                    "allowed_users": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "maxLength": 255
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name"
+                            ]
+                        },
+                        "uniqueItems": true
                     }
                 },
                 "title": "UpdateTelegramBotRequest"
