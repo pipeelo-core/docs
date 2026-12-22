@@ -20006,7 +20006,7 @@
         "/telegram/{id}": {
             "put": {
                 "operationId": "telegram.update",
-                "description": "Atualiza nome, categoria e assistente de IA do bot. Informar `token` rotaciona o token do mesmo bot e reconfigura o webhook. Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA, sem mensagem de encerramento e sem a IA de encerramento. Com `is_restricted` ligado, só os IDs do Telegram em `allowed_users` são atendidos; os demais recebem apenas um aviso com o próprio ID. Esses dois campos só são alterados por administrador ou suporte; para outros perfis são ignorados.",
+                "description": "Atualiza nome, categoria e assistente de IA do bot. Informar `token` rotaciona o token do mesmo bot e reconfigura o webhook. Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA e sem a IA de encerramento; a mensagem de chat finalizado continua saindo conforme a configuração dela. Com `is_restricted` ligado, só os IDs do Telegram em `allowed_users` são atendidos; os demais recebem apenas um aviso com o próprio ID. Esses dois campos só são alterados por administrador ou suporte; para outros perfis são ignorados.",
                 "summary": "Atualizar bot do Telegram",
                 "tags": [
                     "Telegram"
@@ -21870,7 +21870,7 @@
         "/whatsapp-cloud/{id}": {
             "put": {
                 "operationId": "whatsapp-cloud.update",
-                "description": "Atualiza nome, categoria e assistente de IA do canal. Envie `name` vazio ou `null` para tirar o nome: as telas dos atendentes passam a mostrar o número do canal. Use `is_default` para definir o canal como padrão do tenant, removendo o padrão dos outros canais WhatsApp. Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA, sem mensagem de encerramento e sem a IA de encerramento. Com `is_restricted` ligado, só os números em `allowed_users` são atendidos (dígitos com o código do país, com ou sem o 9º dígito); mensagens de outras pessoas são ignoradas, sem criar cliente ou conversa e sem resposta. Esses dois campos só são alterados por administrador ou suporte; para outros perfis são ignorados.",
+                "description": "Atualiza nome, categoria e assistente de IA do canal. Envie `name` vazio ou `null` para tirar o nome: as telas dos atendentes passam a mostrar o número do canal. Use `is_default` para definir o canal como padrão do tenant, removendo o padrão dos outros canais WhatsApp. Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA e sem a IA de encerramento; a mensagem de chat finalizado continua saindo conforme a configuração dela. Com `is_restricted` ligado, só os números em `allowed_users` são atendidos (dígitos com o código do país, com ou sem o 9º dígito); mensagens de outras pessoas são ignoradas, sem criar cliente ou conversa e sem resposta. Esses dois campos só são alterados por administrador ou suporte; para outros perfis são ignorados.",
                 "summary": "Atualizar canal WhatsApp Cloud",
                 "tags": [
                     "WhatsApp Cloud"
@@ -22105,7 +22105,7 @@
         "/whatsapp-official/{id}": {
             "put": {
                 "operationId": "whatsapp-official.update",
-                "description": "Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA, sem mensagem de encerramento e sem a IA de encerramento. Com `is_restricted` ligado, só os números em `allowed_users` são atendidos (dígitos com o código do país, com ou sem o 9º dígito); mensagens de outras pessoas são ignoradas, sem criar cliente ou conversa e sem resposta. Esses dois campos só são alterados por administrador ou suporte; para outros perfis são ignorados.",
+                "description": "Use `is_internal` para marcar o canal como interno: as conversas fecham direto, sem análises de IA e sem a IA de encerramento; a mensagem de chat finalizado continua saindo conforme a configuração dela. Com `is_restricted` ligado, só os números em `allowed_users` são atendidos (dígitos com o código do país, com ou sem o 9º dígito); mensagens de outras pessoas são ignoradas, sem criar cliente ou conversa e sem resposta. Esses dois campos só são alterados por administrador ou suporte; para outros perfis são ignorados.",
                 "summary": "Atualizar canal WhatsApp Official",
                 "tags": [
                     "WhatsApp Official"
