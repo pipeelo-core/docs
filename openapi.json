@@ -13475,7 +13475,7 @@
         "/analytics/call/stats": {
             "get": {
                 "operationId": "analytics.call.stats",
-                "description": "Retorna os totais de chamadas do período: volume por direção, recebidas atendidas, perdidas e com recado, e a duração média (em segundos) das chamadas atendidas. Traz também o resultado da pesquisa pós-ligação, com cada nota lida na escala da própria chamada (`1-5` ou `0-10`). Exige `start_period` e `end_period` (máximo de 90 dias).",
+                "description": "Retorna os totais de chamadas do período: volume por direção, recebidas atendidas, perdidas, com recado e encerradas na URA sem atendente, e a duração média (em segundos) das chamadas atendidas. Traz também o resultado da pesquisa pós-ligação, com cada nota lida na escala da própria chamada (`1-5` ou `0-10`). Exige `start_period` e `end_period` (máximo de 90 dias).",
                 "summary": "Consultar resumo de chamadas",
                 "tags": [
                     "Métricas de chamadas"
@@ -13606,6 +13606,10 @@
                                             "type": "integer",
                                             "description": "Recebidas que caíram no recado."
                                         },
+                                        "notice": {
+                                            "type": "integer",
+                                            "description": "Recebidas encerradas na URA, sem atendente."
+                                        },
                                         "average_duration": {
                                             "type": "integer",
                                             "description": "Duração média das atendidas, em segundos."
@@ -13643,6 +13647,7 @@
                                         "answered",
                                         "missed",
                                         "voicemail",
+                                        "notice",
                                         "average_duration",
                                         "csat",
                                         "nps",
