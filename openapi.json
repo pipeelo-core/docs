@@ -19573,7 +19573,7 @@
         "/call-numbers": {
             "get": {
                 "operationId": "call-numbers.index",
-                "description": "Retorna os números de voz vinculados às contas do tenant. Cada número traz `rating_scale`, a escala da pesquisa de satisfação pós-ligação: `1-5` (padrão) ou `0-10`. `menu_options` traz o menu da URA: cada opção tem `id`, `type` e `name`. Com ao menos uma opção `type` = `department`, o menu é em árvore: a posição da opção é a tecla (1 a 9), `departments` traz os departamentos dela, na ordem, e a opção `department` traz também `department_id`, com o nome do departamento em `name` (vazio quando o departamento foi apagado). A opção `submenu` traz `options`, as opções dele no mesmo formato, em qualquer nível. Sem nenhuma, as opções ocupam as teclas seguintes aos departamentos. `attendant_key` diz se a tecla `0` do menu da URA `direct` leva ao `default_department_id`.",
+                "description": "Retorna os números de voz vinculados às contas do tenant. Cada número traz `rating_scale`, a escala da pesquisa de satisfação pós-ligação: `1-5` (padrão) ou `0-10`. `menu_options` traz o menu da URA: cada opção tem `id`, `type` e `name`. Com ao menos uma opção `type` = `department`, o menu é em árvore: a posição da opção é a tecla (1 a 9), `departments` traz os departamentos dela, na ordem, e a opção `department` traz também `department_id`, com o nome do departamento em `name` (vazio quando o departamento foi apagado). A opção `submenu` traz `options`, as opções dele no mesmo formato, em qualquer nível, e `attendant_key_position`. Sem nenhuma, as opções ocupam as teclas seguintes aos departamentos. `attendant_key` diz se a tecla `0` do menu da URA `direct` leva ao `default_department_id`. `attendant_key_position`, no número (menu principal) e em cada `submenu`, diz onde a frase do `0` toca naquele menu: `after` (depois do áudio do menu, padrão), `before` (antes dele) ou `none` (não fala do `0`, que segue valendo).",
                 "summary": "Listar números",
                 "tags": [
                     "Números de telefone"
@@ -19828,7 +19828,7 @@
         "/call-numbers/audio/{callNumberId}": {
             "get": {
                 "operationId": "callNumber.audio",
-                "description": "Retorna os clipes de áudio da URA (saudação, menu, voicemail, fechado, pergunta da pesquisa de satisfação, mensagem final, aviso das teclas, os avisos por departamento e as opções do menu) do número, com o texto editável, se está customizado, o status de geração e uma URL temporária de pré-escuta. Avisos (`type` = `notice`) trazem `department_id`, `active` e `end_call`. Opções do menu (`type` = `option`) trazem `menu_option_id`, o id da opção `message` ou `submenu` em `menu_options` do número, em qualquer nível. A pergunta da pesquisa (`type` = `survey`) e a mensagem final (`type` = `farewell`) existem só em números `direct` e nascem desligadas (`active` = `false`). O aviso das teclas (`type` = `keys`) existe só em número `direct` com menu e com `submenu` ou `attendant_key` ativado; toca logo após o áudio de todo `submenu` e, com `attendant_key`, do menu principal. Números Twilio têm apenas o clipe `closed`, falado por síntese em tempo real (sem áudio gerado).",
+                "description": "Retorna os clipes de áudio da URA (saudação, menu, voicemail, fechado, pergunta da pesquisa de satisfação, mensagem final, aviso das teclas, os avisos por departamento e as opções do menu) do número, com o texto editável, se está customizado, o status de geração e uma URL temporária de pré-escuta. Avisos (`type` = `notice`) trazem `department_id`, `active` e `end_call`. Opções do menu (`type` = `option`) trazem `menu_option_id`, o id da opção `message` ou `submenu` em `menu_options` do número, em qualquer nível. A pergunta da pesquisa (`type` = `survey`) e a mensagem final (`type` = `farewell`) existem só em números `direct` e nascem desligadas (`active` = `false`). O aviso das teclas tem duas frases, cada uma com o próprio áudio: a do `*` (`type` = `keys`), que existe em número `direct` com menu e `submenu` e toca logo após o áudio de todo `submenu`, nunca no menu principal; e a do `0` (`type` = `keys_attendant`), que existe em número `direct` com menu e `attendant_key` ativado e toca em cada menu conforme o `attendant_key_position` dele. Números Twilio têm apenas o clipe `closed`, falado por síntese em tempo real (sem áudio gerado).",
                 "summary": "Listar áudios da URA",
                 "tags": [
                     "Números de telefone"
@@ -19864,7 +19864,7 @@
             },
             "put": {
                 "operationId": "callNumber.updateAudio",
-                "description": "Reescreve os textos da URA do número (`welcome`, `menu`, `voicemail`, `closed`, `survey`, `farewell`, `keys`), os avisos por departamento (`notices`: `department_id`, `text`, `active`, `end_call`; aceitos para os departamentos do menu, em qualquer nível, e para o `default_department_id`) e as opções do menu (`options`: lista inteira, na ordem das teclas, com `id` UUID gerado pelo cliente, `name` — frase do menu — e `text` — o que a URA fala). O aviso toca logo após a escolha do departamento na URA direct; com `end_call` a ligação é encerrada com status `notice`, senão segue para o atendimento. As opções ocupam as teclas seguintes aos departamentos (até 9 teclas no total); a tecla toca o áudio da opção e encerra a ligação com status `notice`. Opção fora da lista enviada é removida; o menu automático é refeito. O menu também pode ser enviado em árvore (`menu_options`: lista inteira, na ordem das teclas, de 1 a 9 opções), só em números `direct` com a fila direta desligada. Cada opção tem `id` (UUID gerado pelo cliente) e `type`: `message` leva `name` e `text` (ausente mantém o texto salvo; obrigatório em opção nova); `department` leva `department_id` e não tem áudio próprio; `submenu` leva `name` (frase do menu), `options` (as opções dele, de 1 a 9, no mesmo formato e na ordem das teclas) e `text` opcional (o áudio do submenu; ausente mantém o salvo; sem texto, a URA fala as frases das opções dele, como no menu principal). Na ligação, a tecla do `submenu` toca o áudio dele, `*` volta um nível e o `department` de um departamento apagado leva ao `default_department_id`. A árvore tem até 5 níveis, contando o menu principal, até 9 opções por menu e 200 nós no total. Nenhum `id` se repete na árvore; o menu principal precisa de ao menos 1 departamento, sem repetir departamento, e os `departments` do número passam a ser os do menu principal. Árvore com `submenu` exige `default_department_id` no número. Quando a ordem das teclas de um menu muda, o áudio dele volta a `pending` até a voz nova ficar pronta. O `id` que troca de tipo entre `message` e `submenu` vale como opção nova: o áudio antigo é descartado (`pending`, sem áudio), a `message` exige `text` e o `submenu` sem `text` fala as frases das opções dele. Em número com árvore, `options` segue aceito: o `id` que já existe mantém o tipo, `name` e `text` de um departamento ou de um `submenu` são ignorados (o submenu fica com as opções dele), o `id` que não vem é apagado com as opções dele, e a lista sem nenhum departamento é recusada. Com `menu_options` e `options` juntos, vale `menu_options`. Menu inválido retorna 422 e nada do envio é salvo. Os textos enviados são marcados como customizados e, em números direct, reenfileiram a geração do áudio pela síntese de voz. `survey_active` e `farewell_active` ligam ou desligam a pergunta da pesquisa de satisfação e a mensagem final. `rating_scale` (`1-5` ou `0-10`) troca a escala da pesquisa: a pergunta não customizada passa a citar a escala nova e fica sem áudio (`pending`) até a voz nova ficar pronta; o texto customizado não muda. Com `rating_scale` e `survey` juntos, vale o texto enviado. `keys` (aviso das teclas) é ignorado quando o número não tem esse aviso. O aviso não customizado fala só as teclas ativas (`*` quando há `submenu`, `0` com `attendant_key`) e, quando elas mudam, é refeito e fica sem áudio (`pending`) até a voz nova ficar pronta. Retorna os clipes atualizados.",
+                "description": "Reescreve os textos da URA do número (`welcome`, `menu`, `voicemail`, `closed`, `survey`, `farewell`, `keys`, `keys_attendant`), os avisos por departamento (`notices`: `department_id`, `text`, `active`, `end_call`; aceitos para os departamentos do menu, em qualquer nível, e para o `default_department_id`) e as opções do menu (`options`: lista inteira, na ordem das teclas, com `id` UUID gerado pelo cliente, `name` — frase do menu — e `text` — o que a URA fala). O aviso toca logo após a escolha do departamento na URA direct; com `end_call` a ligação é encerrada com status `notice`, senão segue para o atendimento. As opções ocupam as teclas seguintes aos departamentos (até 9 teclas no total); a tecla toca o áudio da opção e encerra a ligação com status `notice`. Opção fora da lista enviada é removida; o menu automático é refeito. O menu também pode ser enviado em árvore (`menu_options`: lista inteira, na ordem das teclas, de 1 a 9 opções), só em números `direct` com a fila direta desligada. Cada opção tem `id` (UUID gerado pelo cliente) e `type`: `message` leva `name` e `text` (ausente mantém o texto salvo; obrigatório em opção nova); `department` leva `department_id` e não tem áudio próprio; `submenu` leva `name` (frase do menu), `options` (as opções dele, de 1 a 9, no mesmo formato e na ordem das teclas), `text` opcional (o áudio do submenu; ausente mantém o salvo; sem texto, a URA fala as frases das opções dele, como no menu principal) e `attendant_key_position` opcional (ausente vale `after`). Na ligação, a tecla do `submenu` toca o áudio dele, `*` volta um nível e o `department` de um departamento apagado leva ao `default_department_id`. A árvore tem até 5 níveis, contando o menu principal, e até 9 opções por menu. Nenhum `id` se repete na árvore; o menu principal precisa de ao menos 1 departamento, sem repetir departamento, e os `departments` do número passam a ser os do menu principal. Árvore com `submenu` exige `default_department_id` no número. Quando a ordem das teclas de um menu muda, o áudio dele volta a `pending` até a voz nova ficar pronta. O `id` que troca de tipo entre `message` e `submenu` vale como opção nova: o áudio antigo é descartado (`pending`, sem áudio), a `message` exige `text` e o `submenu` sem `text` fala as frases das opções dele. Em número com árvore, `options` segue aceito: o `id` que já existe mantém o tipo, `name` e `text` de um departamento ou de um `submenu` são ignorados (o submenu fica com as opções dele), o `id` que não vem é apagado com as opções dele, e a lista sem nenhum departamento é recusada. Com `menu_options` e `options` juntos, vale `menu_options`. Menu inválido retorna 422 e nada do envio é salvo. Os textos enviados são marcados como customizados e, em números direct, reenfileiram a geração do áudio pela síntese de voz. `survey_active` e `farewell_active` ligam ou desligam a pergunta da pesquisa de satisfação e a mensagem final. `rating_scale` (`1-5` ou `0-10`) troca a escala da pesquisa: a pergunta não customizada passa a citar a escala nova e fica sem áudio (`pending`) até a voz nova ficar pronta; o texto customizado não muda. Com `rating_scale` e `survey` juntos, vale o texto enviado. `keys` (frase do `*`, padrão \"Para voltar, digite estrela.\") e `keys_attendant` (frase do `0`, padrão \"Para falar com um atendente, digite zero.\") são ignorados quando o número não tem essa frase. `attendant_key_position` (`after`, `before` ou `none`; ausente mantém o salvo) escolhe onde a frase do `0` toca no menu principal; a de cada `submenu` vai no nó dele, em `menu_options`, e a lista plana (`options`) mantém a salva. Valem só com `attendant_key` ativado; em número Twilio ou com `direct_to_queue`, salvam sem efeito. Na ligação, tudo toca num comando só, nesta ordem: a frase do `0` com `before`, o áudio do menu, a frase do `*` (só em `submenu`) e a frase do `0` com `after`; frase sem áudio pronto fica de fora. Salvar só `attendant_key_position` não refaz nem gera áudio. Retorna os clipes atualizados.",
                 "summary": "Editar textos da URA",
                 "tags": [
                     "Números de telefone"
@@ -24441,6 +24441,9 @@
                     },
                     "attendant_key": {
                         "type": "boolean"
+                    },
+                    "attendant_key_position": {
+                        "type": "string"
                     },
                     "rating_scale": {
                         "type": "string"
@@ -31610,6 +31613,18 @@
                         "type": "string",
                         "maxLength": 1000
                     },
+                    "keys_attendant": {
+                        "type": "string",
+                        "maxLength": 1000
+                    },
+                    "attendant_key_position": {
+                        "type": "string",
+                        "enum": [
+                            "after",
+                            "before",
+                            "none"
+                        ]
+                    },
                     "survey_active": {
                         "type": "boolean"
                     },
@@ -31711,6 +31726,18 @@
                                     ],
                                     "format": "uuid"
                                 },
+                                "attendant_key_position": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "enum": [
+                                        "after",
+                                        "before",
+                                        "none",
+                                        null
+                                    ]
+                                },
                                 "options": {
                                     "type": [
                                         "array",
@@ -31746,6 +31773,18 @@
                                                     "null"
                                                 ],
                                                 "format": "uuid"
+                                            },
+                                            "attendant_key_position": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "enum": [
+                                                    "after",
+                                                    "before",
+                                                    "none",
+                                                    null
+                                                ]
                                             },
                                             "options": {
                                                 "type": [
@@ -31783,6 +31822,18 @@
                                                             ],
                                                             "format": "uuid"
                                                         },
+                                                        "attendant_key_position": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "enum": [
+                                                                "after",
+                                                                "before",
+                                                                "none",
+                                                                null
+                                                            ]
+                                                        },
                                                         "options": {
                                                             "type": [
                                                                 "array",
@@ -31819,6 +31870,18 @@
                                                                         ],
                                                                         "format": "uuid"
                                                                     },
+                                                                    "attendant_key_position": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "enum": [
+                                                                            "after",
+                                                                            "before",
+                                                                            "none",
+                                                                            null
+                                                                        ]
+                                                                    },
                                                                     "options": {
                                                                         "type": [
                                                                             "array",
@@ -31854,6 +31917,18 @@
                                                                                         "null"
                                                                                     ],
                                                                                     "format": "uuid"
+                                                                                },
+                                                                                "attendant_key_position": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ],
+                                                                                    "enum": [
+                                                                                        "after",
+                                                                                        "before",
+                                                                                        "none",
+                                                                                        null
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
