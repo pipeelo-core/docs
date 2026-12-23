@@ -5330,7 +5330,7 @@
                     {
                         "name": "category_id",
                         "in": "query",
-                        "description": "Conversas cujo último departamento é a categoria informada. Com `none`, só as conversas sem departamento.",
+                        "description": "Conversas cujo último departamento está entre as categorias informadas, uma ou mais, separadas por vírgula. Um id inválido na lista retorna 422. Com `none`, sozinho, só as conversas sem departamento.",
                         "schema": {
                             "type": "string"
                         }
@@ -6056,7 +6056,7 @@
                     {
                         "name": "category_id",
                         "in": "query",
-                        "description": "Conversas cujo último departamento é a categoria informada. Com `none`, só as conversas sem departamento.",
+                        "description": "Conversas cujo último departamento está entre as categorias informadas, uma ou mais, separadas por vírgula. Um id inválido na lista retorna 422. Com `none`, sozinho, só as conversas sem departamento.",
                         "schema": {
                             "type": "string"
                         }
