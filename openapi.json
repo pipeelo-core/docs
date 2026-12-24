@@ -7327,7 +7327,7 @@
         "/tags": {
             "get": {
                 "operationId": "tags.index",
-                "description": "Retorna a lista paginada de etiquetas do tenant.",
+                "description": "Retorna a lista paginada de etiquetas do tenant. O `priority_level` só vem na etiqueta que tem nível de prioridade.",
                 "summary": "Listar etiquetas",
                 "tags": [
                     "Etiquetas"
@@ -7367,7 +7367,7 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/components/schemas/Tag"
+                                                "$ref": "#/components/schemas/TagData"
                                             }
                                         },
                                         "first_page_url": {
@@ -7470,7 +7470,7 @@
             },
             "post": {
                 "operationId": "tags.store",
-                "description": "Cria uma nova etiqueta. O `slug` é gerado automaticamente a partir do nome.",
+                "description": "Cria uma nova etiqueta. O `slug` é gerado automaticamente a partir do nome. O `priority_level`, opcional, vai de 1 a 4 (1 baixa, 2 média, 3 alta e 4 urgente): a conversa do cliente com a etiqueta recebe esse nível ao entrar na fila e passa na frente.",
                 "summary": "Criar etiqueta",
                 "tags": [
                     "Etiquetas"
@@ -7540,6 +7540,7 @@
             },
             "put": {
                 "operationId": "tags.update",
+                "description": "Atualiza os campos enviados. Sem o `priority_level`, o nível de prioridade fica como está; com ele `null`, a etiqueta fica sem nível. A conversa que já espera na fila não muda.",
                 "summary": "Atualizar etiqueta",
                 "tags": [
                     "Etiquetas"
@@ -27179,6 +27180,14 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "priority_level": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 4
                     }
                 },
                 "required": [
@@ -31450,61 +31459,6 @@
                 ],
                 "title": "SubscribeWebsiteChannelPushRequest"
             },
-            "Tag": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string"
-                    },
-                    "tenant_id": {
-                        "type": "string"
-                    },
-                    "name": {
-                        "type": "string"
-                    },
-                    "slug": {
-                        "type": "string"
-                    },
-                    "color": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "created_at": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date-time"
-                    },
-                    "updated_at": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date-time"
-                    },
-                    "deleted_at": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date-time"
-                    }
-                },
-                "required": [
-                    "id",
-                    "tenant_id",
-                    "name",
-                    "slug",
-                    "color",
-                    "created_at",
-                    "updated_at",
-                    "deleted_at"
-                ],
-                "title": "Tag"
-            },
             "TagData": {
                 "type": "object",
                 "properties": {
@@ -31530,6 +31484,9 @@
                     "updated_at": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "priority_level": {
+                        "type": "integer"
                     }
                 },
                 "title": "TagData"
@@ -33637,6 +33594,14 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "priority_level": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 4
                     }
                 },
                 "title": "UpdateTagRequest"
