@@ -7183,7 +7183,7 @@
             },
             "post": {
                 "operationId": "tool-voice.store",
-                "description": "Cria a estrutura de voz, o cadastro que diz qual tool a URA `direct` roda e de onde vem cada param. Nenhuma ligação usa a estrutura ainda. `name` é único por empresa e tem até 255 caracteres. `tool_id` é uma tool `CUSTOM` da empresa ou uma tool `LIBRARY`. `parameters` é opcional e pode ser uma lista vazia; cada param tem `name` (o nome que o script espera, sem repetir na estrutura), `label` (o nome legível) e `source`: `caller` (o número que ligou) ou `fixed` (o texto enviado em `value`, obrigatório só nessa origem e recusado em `caller`). A resposta traz `tool`, com `id`, `name` e `type` (`CUSTOM` ou `LIBRARY`). Retorna 422 quando o nome já existe, quando a tool não é encontrada, quando a empresa não tem a integração exigida pela tool `LIBRARY` ou quando a origem do param não é aceita.",
+                "description": "Cria a estrutura de voz, o cadastro que diz qual tool a URA `direct` roda e de onde vem cada param. `name` é único por empresa e tem até 255 caracteres. `tool_id` é uma tool `CUSTOM` da empresa ou uma tool `LIBRARY`. `parameters` é opcional e pode ser uma lista vazia; cada param tem `name` (o nome que o script espera, sem repetir na estrutura), `label` (o nome legível) e `source`: `caller` (o número que ligou), `fixed` (o texto enviado em `value`, obrigatório só nessa origem e recusado nas outras) ou `typed` (o que o cliente digita na ligação). O param `typed` leva `input`, o tipo: `cpf` (11 dígitos), `cnpj` (14 dígitos), `cpf_cnpj` (11 ou 14 dígitos) ou `digits`, que leva também `min_length` e `max_length`, de 1 a 20. CPF e CNPJ são conferidos pelo dígito verificador, e CNPJ com letras não é aceito. A estrutura aceita até 2 params `typed`: cada um vira um pedido ao cliente, na ordem da lista, com o texto salvo na opção `tool` do menu, em `PUT /call-numbers/audio/{call_number_id}`. O script recebe o valor digitado em texto, só com dígitos. A resposta traz `tool`, com `id`, `name` e `type` (`CUSTOM` ou `LIBRARY`). Retorna 422 quando o nome já existe, quando a tool não é encontrada, quando a empresa não tem a integração exigida pela tool `LIBRARY`, quando a origem do param não é aceita, quando falta o tipo ou o tamanho de um param `typed` ou quando há mais de 2 params `typed`.",
                 "summary": "Criar estrutura de voz",
                 "tags": [
                     "Estruturas de voz"
@@ -7254,7 +7254,7 @@
             },
             "put": {
                 "operationId": "tool-voice.update",
-                "description": "Atualiza a estrutura de voz; campos omitidos permanecem inalterados. Aceita `name`, `tool_id` e `parameters`, com as mesmas regras de `POST /tool-voice`. `name` e `tool_id`, quando enviados, não podem ser nulos. `parameters` substitui a lista inteira: `[]` ou nulo remove todos os params. Retorna 422 nos mesmos casos da criação e 404 quando a estrutura não é encontrada.",
+                "description": "Atualiza a estrutura de voz; campos omitidos permanecem inalterados. Aceita `name`, `tool_id` e `parameters`, com as mesmas regras de `POST /tool-voice`. `name` e `tool_id`, quando enviados, não podem ser nulos. `parameters` substitui a lista inteira: `[]` ou nulo remove todos os params. Um param `typed` novo numa estrutura já usada no menu precisa do texto do pedido na opção `tool`: até lá, a tecla da opção leva ao `default_department_id`. Retorna 422 nos mesmos casos da criação e 404 quando a estrutura não é encontrada.",
                 "summary": "Atualizar estrutura de voz",
                 "tags": [
                     "Estruturas de voz"
@@ -19882,7 +19882,7 @@
         "/call-numbers": {
             "get": {
                 "operationId": "call-numbers.index",
-                "description": "Retorna os números de voz vinculados às contas do tenant. Cada número traz `rating_scale`, a escala da pesquisa de satisfação pós-ligação: `1-5` (padrão) ou `0-10`. `menu_options` traz o menu da URA: cada opção tem `id`, `type` e `name`. Com ao menos uma opção `type` = `department`, o menu é em árvore: a posição da opção é a tecla (1 a 9), `departments` traz os departamentos dela, na ordem, e a opção `department` traz também `department_id`, com o nome do departamento em `name` (vazio quando o departamento foi apagado). A opção `submenu` traz `options`, as opções dele no mesmo formato, em qualquer nível, e `attendant_key_position`. A opção `tool` traz `tool_voice_id` e `situations`: em cada situação, `audio_id`, `action` (menos em `error`) e `department_id` (só com `action` = `department`); os textos ficam em `GET /call-numbers/audio/{call_number_id}`. Sem nenhuma, as opções ocupam as teclas seguintes aos departamentos. `attendant_key` diz se a tecla `0` do menu da URA `direct` leva ao `default_department_id`. `attendant_key_position`, no número (menu principal) e em cada `submenu`, diz onde a frase do `0` toca naquele menu: `after` (depois do áudio do menu, padrão), `before` (antes dele) ou `none` (não fala do `0`, que segue valendo).",
+                "description": "Retorna os números de voz vinculados às contas do tenant. Cada número traz `rating_scale`, a escala da pesquisa de satisfação pós-ligação: `1-5` (padrão) ou `0-10`. `menu_options` traz o menu da URA: cada opção tem `id`, `type` e `name`. Com ao menos uma opção `type` = `department`, o menu é em árvore: a posição da opção é a tecla (1 a 9), `departments` traz os departamentos dela, na ordem, e a opção `department` traz também `department_id`, com o nome do departamento em `name` (vazio quando o departamento foi apagado). A opção `submenu` traz `options`, as opções dele no mesmo formato, em qualquer nível, e `attendant_key_position`. A opção `tool` traz `tool_voice_id` e `situations`: em cada situação, `audio_id`, `action` (menos em `error`) e `department_id` (só com `action` = `department`); quando a opção pede dados ao cliente, `prompts`, a lista com `audio_id`, `tool_voice_id` e `parameter` de cada pedido, e `prompt_failure`, com a `action` do fim das tentativas e `department_id` (só com `action` = `department`); e, quando a opção tem texto livre, `free_text`, com o `audio_id` dele; os textos ficam em `GET /call-numbers/audio/{call_number_id}`. Sem nenhuma, as opções ocupam as teclas seguintes aos departamentos. `attendant_key` diz se a tecla `0` do menu da URA `direct` leva ao `default_department_id`. `attendant_key_position`, no número (menu principal) e em cada `submenu`, diz onde a frase do `0` toca naquele menu: `after` (depois do áudio do menu, padrão), `before` (antes dele) ou `none` (não fala do `0`, que segue valendo).",
                 "summary": "Listar números",
                 "tags": [
                     "Números de telefone"
@@ -20137,7 +20137,7 @@
         "/call-numbers/audio/{callNumberId}": {
             "get": {
                 "operationId": "callNumber.audio",
-                "description": "Retorna os clipes de áudio da URA (saudação, menu, voicemail, fechado, pergunta da pesquisa de satisfação, mensagem final, aviso das teclas, áudio de espera da tool, os avisos por departamento e as opções do menu) do número, com o texto editável, se está customizado, o status de geração e uma URL temporária de pré-escuta. Avisos (`type` = `notice`) trazem `department_id`, `active` e `end_call`. Opções do menu (`type` = `option`) trazem `menu_option_id`, o id da opção `message` ou `submenu`, ou o `audio_id` de uma situação da opção `tool`, em `menu_options` do número, em qualquer nível. A pergunta da pesquisa (`type` = `survey`) e a mensagem final (`type` = `farewell`) existem só em números `direct` e nascem desligadas (`active` = `false`). O aviso das teclas tem duas frases, cada uma com o próprio áudio: a do `*` (`type` = `keys`), que existe em número `direct` com menu e `submenu` e toca logo após o áudio de todo `submenu`, nunca no menu principal; e a do `0` (`type` = `keys_attendant`), que existe em número `direct` com menu e `attendant_key` ativado e toca em cada menu conforme o `attendant_key_position` dele. O áudio de espera da tool (`type` = `tool_wait`) é um por número: existe em número `direct` com opção `tool` em `menu_options`, em qualquer nível, e toca antes da música de espera enquanto a tool roda. Números Twilio têm apenas o clipe `closed`, falado por síntese em tempo real (sem áudio gerado).",
+                "description": "Retorna os clipes de áudio da URA (saudação, menu, voicemail, fechado, pergunta da pesquisa de satisfação, mensagem final, aviso das teclas, áudio de espera da tool, os avisos por departamento e as opções do menu) do número, com o texto editável, se está customizado, o status de geração e uma URL temporária de pré-escuta. Avisos (`type` = `notice`) trazem `department_id`, `active` e `end_call`. Opções do menu (`type` = `option`) trazem `menu_option_id`, o id da opção `message` ou `submenu`, ou o `audio_id` de uma situação, de um pedido ou do texto livre da opção `tool`, em `menu_options` do número, em qualquer nível. A pergunta da pesquisa (`type` = `survey`) e a mensagem final (`type` = `farewell`) existem só em números `direct` e nascem desligadas (`active` = `false`). O aviso das teclas tem duas frases, cada uma com o próprio áudio: a do `*` (`type` = `keys`), que existe em número `direct` com menu e `submenu` e toca logo após o áudio de todo `submenu`, nunca no menu principal; e a do `0` (`type` = `keys_attendant`), que existe em número `direct` com menu e `attendant_key` ativado e toca em cada menu conforme o `attendant_key_position` dele. O áudio de espera da tool (`type` = `tool_wait`) é um por número: existe em número `direct` com opção `tool` em `menu_options`, em qualquer nível, e toca antes da música de espera enquanto a tool roda. Números Twilio têm apenas o clipe `closed`, falado por síntese em tempo real (sem áudio gerado).",
                 "summary": "Listar áudios da URA",
                 "tags": [
                     "Números de telefone"
@@ -20173,7 +20173,7 @@
             },
             "put": {
                 "operationId": "callNumber.updateAudio",
-                "description": "Reescreve os textos da URA do número (`welcome`, `menu`, `voicemail`, `closed`, `survey`, `farewell`, `keys`, `keys_attendant`, `tool_wait`), os avisos por departamento (`notices`: `department_id`, `text`, `active`, `end_call`; aceitos para os departamentos do menu, em qualquer nível, e para o `default_department_id`) e as opções do menu (`options`: lista inteira, na ordem das teclas, com `id` UUID gerado pelo cliente, `name` — frase do menu — e `text` — o que a URA fala). O aviso toca logo após a escolha do departamento na URA direct; com `end_call` a ligação é encerrada com status `notice`, senão segue para o atendimento. As opções ocupam as teclas seguintes aos departamentos (até 9 teclas no total); a tecla toca o áudio da opção e encerra a ligação com status `notice`. Opção fora da lista enviada é removida; o menu automático é refeito. O menu também pode ser enviado em árvore (`menu_options`: lista inteira, na ordem das teclas, de 1 a 9 opções), só em números `direct` com a fila direta desligada. Cada opção tem `id` (UUID gerado pelo cliente) e `type`: `message` leva `name` e `text` (ausente mantém o texto salvo; obrigatório em opção nova); `department` leva `department_id` e não tem áudio próprio; `submenu` leva `name` (frase do menu), `options` (as opções dele, de 1 a 9, no mesmo formato e na ordem das teclas), `text` opcional (o áudio do submenu; ausente mantém o salvo; sem texto, a URA fala as frases das opções dele, como no menu principal) e `attendant_key_position` opcional (ausente vale `after`); `tool` leva `name` (frase do menu), `tool_voice_id` (a estrutura de voz, de `GET /tool-voice`) e `situations`, um objeto com as 5 situações em que a tool termina: `ok`, `not_found`, `multiple`, `denied` e `error`. Cada situação tem `audio_id` (UUID gerado pelo cliente, que não se repete entre os `id` e os `audio_id` da árvore), `text` (o que a URA fala; ausente mantém o texto salvo; obrigatório em `audio_id` novo) e `action`, o que acontece depois do áudio: `back` (toca de novo o menu da opção), `main_menu`, `fallback` (vai para o `default_department_id`), `department` (vai para o `department_id` da situação) ou `hangup`. `action` é obrigatória em `ok`, `not_found` e `denied`; em `multiple`, ausente vale `fallback`; em `error` é ignorada, porque a ligação vai sempre para o `default_department_id`. Os áudios das situações voltam em `GET /call-numbers/audio/{call_number_id}`, com o `audio_id` em `menu_option_id`. Na ligação, a opção só roda com os 5 áudios prontos: antes disso, a tecla leva ao `default_department_id`. A `tool` retorna 422, com a posição da opção na mensagem, sem `name`, sem uma estrutura de voz do tenant, com situação sem texto ou sem ação, e com `action` = `department` sem um departamento que existe. Na ligação, a tecla do `submenu` toca o áudio dele, `*` volta um nível e o `department` de um departamento apagado leva ao `default_department_id`. A árvore tem até 5 níveis, contando o menu principal, e até 9 opções por menu. Nenhum `id` se repete na árvore; o menu principal precisa de ao menos 1 departamento, sem repetir departamento, e os `departments` do número passam a ser os do menu principal. Árvore com `submenu` ou `tool` exige `default_department_id` no número. Quando a ordem das teclas de um menu muda, o áudio dele volta a `pending` até a voz nova ficar pronta. O `id` que troca de tipo entre `message` e `submenu` vale como opção nova: o áudio antigo é descartado (`pending`, sem áudio), a `message` exige `text` e o `submenu` sem `text` fala as frases das opções dele. Em número com árvore, `options` segue aceito: o `id` que já existe mantém o tipo, `name` e `text` de um departamento, de um `submenu` ou de uma `tool` são ignorados (o submenu fica com as opções dele, e a tool, com a estrutura de voz, as ações e os textos), o `id` que não vem é apagado com as opções dele, e a lista sem nenhum departamento é recusada. Com `menu_options` e `options` juntos, vale `menu_options`. Menu inválido retorna 422 e nada do envio é salvo. Os textos enviados são marcados como customizados e, em números direct, reenfileiram a geração do áudio pela síntese de voz. `survey_active` e `farewell_active` ligam ou desligam a pergunta da pesquisa de satisfação e a mensagem final. `rating_scale` (`1-5` ou `0-10`) troca a escala da pesquisa: a pergunta não customizada passa a citar a escala nova e fica sem áudio (`pending`) até a voz nova ficar pronta; o texto customizado não muda. Com `rating_scale` e `survey` juntos, vale o texto enviado. `keys` (frase do `*`, padrão \"Para voltar, digite estrela.\") e `keys_attendant` (frase do `0`, padrão \"Para falar com um atendente, digite zero.\") são ignorados quando o número não tem essa frase. `tool_wait` (áudio de espera da tool, padrão \"Um momento, estou consultando.\") toca antes da música de espera cada vez que uma opção `tool` roda e é ignorado quando o número não tem opção `tool`; enquanto o áudio dele não fica pronto, a espera toca só a música. `attendant_key_position` (`after`, `before` ou `none`; ausente mantém o salvo) escolhe onde a frase do `0` toca no menu principal; a de cada `submenu` vai no nó dele, em `menu_options`, e a lista plana (`options`) mantém a salva. Valem só com `attendant_key` ativado; em número Twilio ou com `direct_to_queue`, salvam sem efeito. Na ligação, tudo toca num comando só, nesta ordem: a frase do `0` com `before`, o áudio do menu, a frase do `*` (só em `submenu`) e a frase do `0` com `after`; frase sem áudio pronto fica de fora. Salvar só `attendant_key_position` não refaz nem gera áudio. Retorna os clipes atualizados.",
+                "description": "Reescreve os textos da URA do número (`welcome`, `menu`, `voicemail`, `closed`, `survey`, `farewell`, `keys`, `keys_attendant`, `tool_wait`), os avisos por departamento (`notices`: `department_id`, `text`, `active`, `end_call`; aceitos para os departamentos do menu, em qualquer nível, e para o `default_department_id`) e as opções do menu (`options`: lista inteira, na ordem das teclas, com `id` UUID gerado pelo cliente, `name` — frase do menu — e `text` — o que a URA fala). O aviso toca logo após a escolha do departamento na URA direct; com `end_call` a ligação é encerrada com status `notice`, senão segue para o atendimento. As opções ocupam as teclas seguintes aos departamentos (até 9 teclas no total); a tecla toca o áudio da opção e encerra a ligação com status `notice`. Opção fora da lista enviada é removida; o menu automático é refeito. O menu também pode ser enviado em árvore (`menu_options`: lista inteira, na ordem das teclas, de 1 a 9 opções), só em números `direct` com a fila direta desligada. Cada opção tem `id` (UUID gerado pelo cliente) e `type`: `message` leva `name` e `text` (ausente mantém o texto salvo; obrigatório em opção nova); `department` leva `department_id` e não tem áudio próprio; `submenu` leva `name` (frase do menu), `options` (as opções dele, de 1 a 9, no mesmo formato e na ordem das teclas), `text` opcional (o áudio do submenu; ausente mantém o salvo; sem texto, a URA fala as frases das opções dele, como no menu principal) e `attendant_key_position` opcional (ausente vale `after`); `tool` leva `name` (frase do menu), `tool_voice_id` (a estrutura de voz, de `GET /tool-voice`) e `situations`, um objeto com as 5 situações em que a tool termina: `ok`, `not_found`, `multiple`, `denied` e `error`. Cada situação tem `audio_id` (UUID gerado pelo cliente, que não se repete entre os `id` e os `audio_id` da árvore, inclusive os dos pedidos e o do texto livre), `text` (o que a URA fala; ausente mantém o texto salvo; obrigatório em `audio_id` novo) e `action`, o que acontece depois do áudio: `back` (toca de novo o menu da opção), `main_menu`, `fallback` (vai para o `default_department_id`), `department` (vai para o `department_id` da situação) ou `hangup`. `action` é obrigatória em `ok`, `not_found` e `denied`; em `multiple`, ausente vale `fallback`; em `error` é ignorada, porque a ligação vai sempre para o `default_department_id`. Quando a estrutura de voz tem params `typed`, a `tool` leva também `prompts` e `prompt_failure`. `prompts` é a lista dos pedidos, um para cada param `typed` (até 2), com `audio_id` (UUID gerado pelo cliente), `parameter` (o `name` do param), `text` (o que a URA fala para pedir o dado, até 1000 caracteres; ausente mantém o texto salvo; obrigatório em `audio_id` novo) e `tool_voice_id`, opcional (ausente vale a estrutura da opção). Pedido de um param que não existe na estrutura é ignorado. `prompt_failure` diz o que acontece depois de 3 tentativas no mesmo pedido: `action`, com os mesmos valores das situações, e `department_id`, só com `action` = `department`. Sem o campo `prompts` ou `prompt_failure`, a opção mantém o que já tem. A `tool` aceita também `free_text`, opcional: o texto que a URA fala logo antes de a tool rodar, como \"Um instante\". Ele tem `audio_id` (UUID gerado pelo cliente) e `text` (até 1000 caracteres; ausente mantém o texto salvo). Ao trocar o `audio_id` do texto livre, envie o `text` junto: sem ele, o texto anterior é perdido. Sem o campo `free_text`, a opção mantém o texto livre que já tem; com `free_text` nulo ou com `text` vazio, o texto livre e o áudio dele são apagados. Os áudios das situações, dos pedidos e do texto livre voltam em `GET /call-numbers/audio/{call_number_id}`, com o `audio_id` em `menu_option_id`. Na ligação, a opção só roda com os 5 áudios das situações prontos: antes disso, a tecla leva ao `default_department_id`; o mesmo vale quando o áudio de um pedido não está pronto ou falha ao tocar. A ordem é: os pedidos, o texto livre e a tool. A digitação fecha no tamanho máximo, com `#` ou depois de 4 s sem tecla; o cliente tem 8 s depois do pedido para a primeira tecla, que corta o áudio e já conta; `0` é dígito, `*` volta ao menu da opção e `#` sem dígito é ignorado. Digitação que não vale, ou nenhuma tecla, repete o pedido. O texto livre sem áudio pronto, ou que falha ao tocar, é pulado, e a tool roda; as teclas durante ele são ignoradas; e, se o cliente desliga durante ele, a tool não roda. A `tool` retorna 422, com a posição da opção na mensagem, sem `name`, sem uma estrutura de voz do tenant, com situação ou pedido sem texto, com situação sem ação, com pedido e sem `prompt_failure`, e com `action` = `department` sem um departamento que existe. Na ligação, a tecla do `submenu` toca o áudio dele, `*` volta um nível e o `department` de um departamento apagado leva ao `default_department_id`. A árvore tem até 5 níveis, contando o menu principal, e até 9 opções por menu. Nenhum `id` se repete na árvore; o menu principal precisa de ao menos 1 departamento, sem repetir departamento, e os `departments` do número passam a ser os do menu principal. Árvore com `submenu` ou `tool` exige `default_department_id` no número. Quando a ordem das teclas de um menu muda, o áudio dele volta a `pending` até a voz nova ficar pronta. O `id` que troca de tipo entre `message` e `submenu` vale como opção nova: o áudio antigo é descartado (`pending`, sem áudio), a `message` exige `text` e o `submenu` sem `text` fala as frases das opções dele. Em número com árvore, `options` segue aceito: o `id` que já existe mantém o tipo, `name` e `text` de um departamento, de um `submenu` ou de uma `tool` são ignorados (o submenu fica com as opções dele, e a tool, com a estrutura de voz, as ações, os textos, os pedidos e o texto livre), o `id` que não vem é apagado com as opções dele, e a lista sem nenhum departamento é recusada. Com `menu_options` e `options` juntos, vale `menu_options`. Menu inválido retorna 422 e nada do envio é salvo. Os textos enviados são marcados como customizados e, em números direct, reenfileiram a geração do áudio pela síntese de voz. `survey_active` e `farewell_active` ligam ou desligam a pergunta da pesquisa de satisfação e a mensagem final. `rating_scale` (`1-5` ou `0-10`) troca a escala da pesquisa: a pergunta não customizada passa a citar a escala nova e fica sem áudio (`pending`) até a voz nova ficar pronta; o texto customizado não muda. Com `rating_scale` e `survey` juntos, vale o texto enviado. `keys` (frase do `*`, padrão \"Para voltar, digite estrela.\") e `keys_attendant` (frase do `0`, padrão \"Para falar com um atendente, digite zero.\") são ignorados quando o número não tem essa frase. `tool_wait` (áudio de espera da tool, padrão \"Um momento, estou consultando.\") toca antes da música de espera cada vez que uma opção `tool` roda e é ignorado quando o número não tem opção `tool`; enquanto o áudio dele não fica pronto, a espera toca só a música. `attendant_key_position` (`after`, `before` ou `none`; ausente mantém o salvo) escolhe onde a frase do `0` toca no menu principal; a de cada `submenu` vai no nó dele, em `menu_options`, e a lista plana (`options`) mantém a salva. Valem só com `attendant_key` ativado; em número Twilio ou com `direct_to_queue`, salvam sem efeito. Na ligação, tudo toca num comando só, nesta ordem: a frase do `0` com `before`, o áudio do menu, a frase do `*` (só em `submenu`) e a frase do `0` com `after`; frase sem áudio pronto fica de fora. Salvar só `attendant_key_position` não refaz nem gera áudio. Retorna os clipes atualizados.",
                 "summary": "Editar textos da URA",
                 "tags": [
                     "Números de telefone"
@@ -27254,17 +27254,40 @@
                                     "type": "string",
                                     "enum": [
                                         "caller",
-                                        "fixed"
+                                        "fixed",
+                                        "typed"
                                     ]
                                 },
                                 "value": {
                                     "type": "string"
+                                },
+                                "input": {
+                                    "type": "string",
+                                    "enum": [
+                                        "cpf",
+                                        "cnpj",
+                                        "cpf_cnpj",
+                                        "digits"
+                                    ]
+                                },
+                                "min_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                },
+                                "max_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
                                 }
                             },
                             "required": [
                                 "name",
                                 "label",
-                                "source"
+                                "source",
+                                "input",
+                                "min_length",
+                                "max_length"
                             ]
                         },
                         "uniqueItems": true
@@ -32151,6 +32174,87 @@
                                         ]
                                     }
                                 },
+                                "prompts": {
+                                    "type": [
+                                        "array",
+                                        "null"
+                                    ],
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "audio_id": {
+                                                "type": "string",
+                                                "format": "uuid"
+                                            },
+                                            "tool_voice_id": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "format": "uuid"
+                                            },
+                                            "parameter": {
+                                                "type": "string"
+                                            },
+                                            "text": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 1000
+                                            }
+                                        },
+                                        "required": [
+                                            "audio_id",
+                                            "parameter"
+                                        ]
+                                    }
+                                },
+                                "prompt_failure": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "properties": {
+                                        "action": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "enum": [
+                                                "back",
+                                                "main_menu",
+                                                "fallback",
+                                                "department",
+                                                "hangup",
+                                                null
+                                            ]
+                                        },
+                                        "department_id": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "format": "uuid"
+                                        }
+                                    }
+                                },
+                                "free_text": {
+                                    "type": "object",
+                                    "properties": {
+                                        "audio_id": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                        },
+                                        "text": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "maxLength": 1000
+                                        }
+                                    }
+                                },
                                 "options": {
                                     "type": [
                                         "array",
@@ -32247,6 +32351,87 @@
                                                     "required": [
                                                         "audio_id"
                                                     ]
+                                                }
+                                            },
+                                            "prompts": {
+                                                "type": [
+                                                    "array",
+                                                    "null"
+                                                ],
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "audio_id": {
+                                                            "type": "string",
+                                                            "format": "uuid"
+                                                        },
+                                                        "tool_voice_id": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "format": "uuid"
+                                                        },
+                                                        "parameter": {
+                                                            "type": "string"
+                                                        },
+                                                        "text": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "maxLength": 1000
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "audio_id",
+                                                        "parameter"
+                                                    ]
+                                                }
+                                            },
+                                            "prompt_failure": {
+                                                "type": [
+                                                    "object",
+                                                    "null"
+                                                ],
+                                                "properties": {
+                                                    "action": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "enum": [
+                                                            "back",
+                                                            "main_menu",
+                                                            "fallback",
+                                                            "department",
+                                                            "hangup",
+                                                            null
+                                                        ]
+                                                    },
+                                                    "department_id": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "format": "uuid"
+                                                    }
+                                                }
+                                            },
+                                            "free_text": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "audio_id": {
+                                                        "type": "string",
+                                                        "format": "uuid"
+                                                    },
+                                                    "text": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "maxLength": 1000
+                                                    }
                                                 }
                                             },
                                             "options": {
@@ -32347,6 +32532,87 @@
                                                                 ]
                                                             }
                                                         },
+                                                        "prompts": {
+                                                            "type": [
+                                                                "array",
+                                                                "null"
+                                                            ],
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "audio_id": {
+                                                                        "type": "string",
+                                                                        "format": "uuid"
+                                                                    },
+                                                                    "tool_voice_id": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "format": "uuid"
+                                                                    },
+                                                                    "parameter": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "text": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "maxLength": 1000
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "audio_id",
+                                                                    "parameter"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "prompt_failure": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "action": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "enum": [
+                                                                        "back",
+                                                                        "main_menu",
+                                                                        "fallback",
+                                                                        "department",
+                                                                        "hangup",
+                                                                        null
+                                                                    ]
+                                                                },
+                                                                "department_id": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "format": "uuid"
+                                                                }
+                                                            }
+                                                        },
+                                                        "free_text": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "audio_id": {
+                                                                    "type": "string",
+                                                                    "format": "uuid"
+                                                                },
+                                                                "text": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "maxLength": 1000
+                                                                }
+                                                            }
+                                                        },
                                                         "options": {
                                                             "type": [
                                                                 "array",
@@ -32445,6 +32711,87 @@
                                                                             ]
                                                                         }
                                                                     },
+                                                                    "prompts": {
+                                                                        "type": [
+                                                                            "array",
+                                                                            "null"
+                                                                        ],
+                                                                        "items": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "audio_id": {
+                                                                                    "type": "string",
+                                                                                    "format": "uuid"
+                                                                                },
+                                                                                "tool_voice_id": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ],
+                                                                                    "format": "uuid"
+                                                                                },
+                                                                                "parameter": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "text": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ],
+                                                                                    "maxLength": 1000
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "audio_id",
+                                                                                "parameter"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "prompt_failure": {
+                                                                        "type": [
+                                                                            "object",
+                                                                            "null"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "action": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "enum": [
+                                                                                    "back",
+                                                                                    "main_menu",
+                                                                                    "fallback",
+                                                                                    "department",
+                                                                                    "hangup",
+                                                                                    null
+                                                                                ]
+                                                                            },
+                                                                            "department_id": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "format": "uuid"
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "free_text": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "audio_id": {
+                                                                                "type": "string",
+                                                                                "format": "uuid"
+                                                                            },
+                                                                            "text": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "maxLength": 1000
+                                                                            }
+                                                                        }
+                                                                    },
                                                                     "options": {
                                                                         "type": [
                                                                             "array",
@@ -32541,6 +32888,87 @@
                                                                                         "required": [
                                                                                             "audio_id"
                                                                                         ]
+                                                                                    }
+                                                                                },
+                                                                                "prompts": {
+                                                                                    "type": [
+                                                                                        "array",
+                                                                                        "null"
+                                                                                    ],
+                                                                                    "items": {
+                                                                                        "type": "object",
+                                                                                        "properties": {
+                                                                                            "audio_id": {
+                                                                                                "type": "string",
+                                                                                                "format": "uuid"
+                                                                                            },
+                                                                                            "tool_voice_id": {
+                                                                                                "type": [
+                                                                                                    "string",
+                                                                                                    "null"
+                                                                                                ],
+                                                                                                "format": "uuid"
+                                                                                            },
+                                                                                            "parameter": {
+                                                                                                "type": "string"
+                                                                                            },
+                                                                                            "text": {
+                                                                                                "type": [
+                                                                                                    "string",
+                                                                                                    "null"
+                                                                                                ],
+                                                                                                "maxLength": 1000
+                                                                                            }
+                                                                                        },
+                                                                                        "required": [
+                                                                                            "audio_id",
+                                                                                            "parameter"
+                                                                                        ]
+                                                                                    }
+                                                                                },
+                                                                                "prompt_failure": {
+                                                                                    "type": [
+                                                                                        "object",
+                                                                                        "null"
+                                                                                    ],
+                                                                                    "properties": {
+                                                                                        "action": {
+                                                                                            "type": [
+                                                                                                "string",
+                                                                                                "null"
+                                                                                            ],
+                                                                                            "enum": [
+                                                                                                "back",
+                                                                                                "main_menu",
+                                                                                                "fallback",
+                                                                                                "department",
+                                                                                                "hangup",
+                                                                                                null
+                                                                                            ]
+                                                                                        },
+                                                                                        "department_id": {
+                                                                                            "type": [
+                                                                                                "string",
+                                                                                                "null"
+                                                                                            ],
+                                                                                            "format": "uuid"
+                                                                                        }
+                                                                                    }
+                                                                                },
+                                                                                "free_text": {
+                                                                                    "type": "object",
+                                                                                    "properties": {
+                                                                                        "audio_id": {
+                                                                                            "type": "string",
+                                                                                            "format": "uuid"
+                                                                                        },
+                                                                                        "text": {
+                                                                                            "type": [
+                                                                                                "string",
+                                                                                                "null"
+                                                                                            ],
+                                                                                            "maxLength": 1000
+                                                                                        }
                                                                                     }
                                                                                 }
                                                                             },
@@ -33693,17 +34121,40 @@
                                     "type": "string",
                                     "enum": [
                                         "caller",
-                                        "fixed"
+                                        "fixed",
+                                        "typed"
                                     ]
                                 },
                                 "value": {
                                     "type": "string"
+                                },
+                                "input": {
+                                    "type": "string",
+                                    "enum": [
+                                        "cpf",
+                                        "cnpj",
+                                        "cpf_cnpj",
+                                        "digits"
+                                    ]
+                                },
+                                "min_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                },
+                                "max_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
                                 }
                             },
                             "required": [
                                 "name",
                                 "label",
-                                "source"
+                                "source",
+                                "input",
+                                "min_length",
+                                "max_length"
                             ]
                         },
                         "uniqueItems": true
