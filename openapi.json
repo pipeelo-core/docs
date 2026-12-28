@@ -13486,7 +13486,7 @@
         "/chats/reason": {
             "get": {
                 "operationId": "reason.index",
-                "description": "Retorna a lista paginada dos motivos de encerramento do tenant.",
+                "description": "Retorna a lista paginada dos motivos de encerramento do tenant. `category_ids` traz os departamentos do motivo; `null` ou lista vazia vale para todos.",
                 "summary": "Listar motivos de encerramento",
                 "tags": [
                     "Motivos de encerramento"
@@ -13504,6 +13504,14 @@
                         "name": "chat_id",
                         "in": "query",
                         "description": "Retorna só os motivos vinculados a esta conversa.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "category_id",
+                        "in": "query",
+                        "description": "Retorna só os motivos deste departamento e os que valem para todos. Quando sobra só o motivo `sem-interacao` ou nenhum, retorna todos.",
                         "schema": {
                             "type": "string"
                         }
@@ -13645,7 +13653,7 @@
             },
             "post": {
                 "operationId": "reason.store",
-                "description": "Cria um motivo de encerramento. O `slug` gerado a partir do nome deve ser único no tenant. `color` é opcional e aceita uma cor hexadecimal (ex.: `#DC3545`).",
+                "description": "Cria um motivo de encerramento. O `slug` gerado a partir do nome deve ser único no tenant. `color` é opcional e aceita uma cor hexadecimal (ex.: `#DC3545`). `category_ids` é opcional e liga o motivo a departamentos da empresa; sem ele, o motivo vale para todos.",
                 "summary": "Criar motivo de encerramento",
                 "tags": [
                     "Motivos de encerramento"
@@ -13715,7 +13723,7 @@
             },
             "put": {
                 "operationId": "reason.update",
-                "description": "Atualiza o nome, a descrição e a cor do motivo. `color` é opcional e aceita uma cor hexadecimal (ex.: `#DC3545`): `null` tira a cor e, sem o campo, a cor atual continua.",
+                "description": "Atualiza o nome, a descrição, a cor e os departamentos do motivo. `color` é opcional e aceita uma cor hexadecimal (ex.: `#DC3545`): `null` tira a cor e, sem o campo, a cor atual continua. `category_ids` substitui os departamentos do motivo: `null` ou lista vazia vale para todos e, sem o campo, os atuais continuam.",
                 "summary": "Atualizar motivo de encerramento",
                 "tags": [
                     "Motivos de encerramento"
@@ -29497,6 +29505,13 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "category_ids": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": []
                     }
                 },
                 "required": [
@@ -29508,7 +29523,8 @@
                     "deleted_at",
                     "created_at",
                     "updated_at",
-                    "color"
+                    "color",
+                    "category_ids"
                 ],
                 "title": "ReasonChat"
             },
@@ -29529,6 +29545,12 @@
                     },
                     "color": {
                         "type": "string"
+                    },
+                    "category_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
                     },
                     "tenant_id": {
                         "type": "string"
@@ -29553,6 +29575,17 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "category_ids": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "uniqueItems": true
                     }
                 },
                 "required": [
