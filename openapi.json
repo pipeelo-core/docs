@@ -19879,6 +19879,75 @@
                 }
             }
         },
+        "/notifier/dispatch-inside/{notifierId}/webhook/consultar-templates": {
+            "post": {
+                "operationId": "notifier.insideTemplates",
+                "description": "Operação `consultar-templates` do webhook do ERP Service (Inside Sistemas). Retorna só o template do notificador, se estiver aprovado e tiver cabeçalho de documento; senão, a lista vem vazia. Template com botão `ORDER_DETAILS` ou botão de link com variável não aparece na lista, porque o Service não envia esses dados. `variavel` e `chave` trazem a posição da variável no texto (`{{1}}`). Os campos que o Service envia no corpo são ignorados. Os erros desta rota usam `{sucesso, mensagem, dados, erro}`: 401 (`ERR_INVALID_CREDENTIALS`), 404 (`ERR_NOT_FOUND`), 429 (`ERR_TOO_MANY_REQUESTS`) e 400 nos demais (`ERR_BAD_REQUEST` ou `ERR_UNEXPECTED`).",
+                "summary": "Listar template para o ERP Service",
+                "tags": [
+                    "Notificadores"
+                ],
+                "parameters": [
+                    {
+                        "name": "notifierId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "nome_template": {
+                                                "type": "string"
+                                            },
+                                            "mensagem": {
+                                                "type": "string"
+                                            },
+                                            "tags": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "variavel": {
+                                                            "type": "string"
+                                                        },
+                                                        "chave": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "variavel",
+                                                        "chave"
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        "required": [
+                                            "nome_template",
+                                            "mensagem",
+                                            "tags"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/call-numbers": {
             "get": {
                 "operationId": "call-numbers.index",
