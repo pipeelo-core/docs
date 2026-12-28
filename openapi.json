@@ -7040,6 +7040,34 @@
                 }
             }
         },
+        "/tool/saved-phrases/{id}": {
+            "delete": {
+                "operationId": "tool.saved-phrases.destroy",
+                "description": "Apaga todos os áudios das frases salvas da tool, inclusive o registro das frases reprovadas na conferência. `id` é o da tool, o mesmo de `tool.id` em `GET /tool-voice`. Os áudios fixos da URA são mantidos. As frases são da tool: estruturas de voz da mesma tool dividem os mesmos áudios, e numa tool `LIBRARY` o apagar vale para todas as empresas. Responde 204 também quando não há nada salvo. Em tool `LIBRARY`, só usuário com permissão para gerenciar tools globais apaga; os outros recebem 403. Responde 503 quando o armazenamento dos áudios falha: nenhum registro é apagado, e basta tentar de novo.",
+                "summary": "Apagar frases salvas da tool",
+                "tags": [
+                    "Estruturas de voz"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/tool-voice": {
             "get": {
                 "operationId": "tool-voice.index",
